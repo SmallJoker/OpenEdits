@@ -21,6 +21,8 @@
 
 static int SIZEW = 650; // world render size
 
+#define TILESIZE (16.0f)
+
 enum ElementId : int {
 	ID_BoxChat = 101,
 	ID_BtnChat,
@@ -285,7 +287,7 @@ void SceneGameplay::step(float dtime)
 	{
 		auto *cam_pos = m_world_render->getCameraPos();
 		m_soundplayer->updateListener(core::vector2df(
-			cam_pos->X / 10.0f, cam_pos->Y / -10.0f
+			cam_pos->X / TILESIZE, cam_pos->Y / -TILESIZE
 		));
 	}
 	m_soundplayer->step();
@@ -893,8 +895,9 @@ bool SceneGameplay::getBlockFromPixel(int x, int y, blockpos_t &bp)
 
 	// convert to block positions
 	// The shootline is a bit strange. Should be ((X + 5) / 10)
-	xy_point.X = (xy_point.X + 4.0f) / 10.0f;
-	xy_point.Y = (-xy_point.Y + 4.0f) / 10.0f;
+	const float half_tile = TILESIZE / 2.0f - 2.0f;
+	xy_point.X = ( xy_point.X + half_tile) / TILESIZE;
+	xy_point.Y = (-xy_point.Y + half_tile) / TILESIZE;
 	//printf("pointed: %f, %f, %f\n", xy_point.X, xy_point.Y, xy_point.Z);
 
 	auto world = m_gui->getClient()->getWorld();

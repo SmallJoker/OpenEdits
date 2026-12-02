@@ -29,23 +29,25 @@
 	#define DEBUG_LOG(...) do {} while (0)
 #endif
 
-
+static constexpr core::dimension2d<f32> TILESIZE_DIM(16, 16);
+#define TILESIZE (TILESIZE_DIM.Width)
+static constexpr core::dimension2d<f32> DEFAULT_SMILEY_SIZE(24, 24);
 
 // negative = towards camera
-static float ZINDEX_SMILEY[2] = {
+static const float ZINDEX_SMILEY[2] = {
 	0, // god off
 	-3
 };
-static float ZINDEX_OFFSET_MY_PLAYER = -1;
+static const float ZINDEX_OFFSET_MY_PLAYER = -1;
 
-static float ZINDEX_LOOKUP[(int)BlockDrawType::Invalid + 1] = {
+static const float ZINDEX_LOOKUP[(int)BlockDrawType::Invalid + 1] = {
 	2, // Solid
 	2, // Action
 	-2, // Decoration
 	5, // Background
 	0, // Invalid
 };
-static float ZINDEX_SHADOW = 3;
+static const float ZINDEX_SHADOW = 3;
 
 SceneWorldRender::SceneWorldRender(SceneGameplay *parent, Gui *gui)
 {
@@ -88,16 +90,9 @@ void SceneWorldRender::draw()
 
 	m_camera = smgr->addCameraSceneNode(nullptr);
 
-	auto player = m_gui->getClient()->getMyPlayer();
-	if (!!player) {
-		m_camera_pos.X = player->pos.X *  10;
-		m_camera_pos.Y = player->pos.Y * -10;
-	}
-	m_camera_pos.Z = -500.0f;
-	setCamera(m_camera_pos);
-
 	// TODO: Upon resize, the world sometimes blacks out, even though
 	// the world scene nodes are added... ?!
+	// Also: Position camera without interpolating from (0, 0).
 	forceRedraw();
 }
 
@@ -109,9 +104,9 @@ void SceneWorldRender::step(float dtime)
 		if (!player)
 			break;
 
-		float x = player->pos.X *  10;
-		float y = player->pos.Y * -10;
-		if (player->did_jerk) {
+		float x = player->pos.X *  TILESIZE;
+		float y = player->pos.Y * -TILESIZE;
+		if (player->did_jerk || m_drawn_rect.getArea() == 0) {
 			m_camera_pos.X = x;
 			m_camera_pos.Y = y;
 		} else {
@@ -130,10 +125,10 @@ void SceneWorldRender::step(float dtime)
 	updatePlayerPositions(dtime);
 	updateParticles(dtime);
 
-	if (zoom_factor < 1.0f)
-		zoom_factor = 1.0f;
-	if (zoom_factor > 5.0f)
-		zoom_factor = 5.0f;
+	if (zoom_factor < 0.8f)
+		zoom_factor = 0.8f;
+	if (zoom_factor > 3.0f)
+		zoom_factor = 3.0f;
 
 
 	{
@@ -222,8 +217,9 @@ void SceneWorldRender::drawBlocksInView()
 	if (!world)
 		return;
 
-	const int x_center = std::round(m_camera_pos.X / 10),
-		y_center = std::round(-m_camera_pos.Y / 10);
+	const int
+		x_center = std::round(m_camera_pos.X /  TILESIZE),
+		y_center = std::round(m_camera_pos.Y / -TILESIZE);
 	int x_extent = 18,
 		y_extent = 12;
 
@@ -241,8 +237,8 @@ void SceneWorldRender::drawBlocksInView()
 			center, core::vector3df(0, 1, 0), intersection_y
 		);
 		// Change to -2 offset for debugging
-		x_extent = std::ceil(intersection_x.X / 10) - x_center + 1;
-		y_extent = std::ceil(-intersection_y.Y / 10) - y_center + 1;
+		x_extent = std::ceil(intersection_x.X /  TILESIZE) - x_center + 1;
+		y_extent = std::ceil(intersection_y.Y / -TILESIZE) - y_center + 1;
 
 		if (x_extent < 0 || y_extent < 0)
 			return; // window being resized
@@ -381,8 +377,6 @@ void SceneWorldRender::drawBlocksInView()
 	}
 }
 
-static const core::dimension2d<f32> DEFAULT_TILE_SIZE(10, 10);
-static const core::dimension2d<f32> DEFAULT_SMILEY_SIZE(15, 15);
 static const BlockTile FALLBACK_TILE;
 
 void SceneWorldRender::assignNewForeground(BlockDrawData &bdd)
@@ -396,7 +390,7 @@ void SceneWorldRender::assignNewForeground(BlockDrawData &bdd)
 	// New scene node
 	bdd.bulk->node = new CBulkSceneNode(m_blocks_node, smgr, -1,
 		core::vector3df(0, 0, z),
-		DEFAULT_TILE_SIZE
+		TILESIZE_DIM
 	);
 	bdd.bulk->node->drop();
 	bdd.bulk->is_solid = assignBlockTexture(tile, bdd.bulk->node);
@@ -407,7 +401,7 @@ void SceneWorldRender::assignNewForeground(BlockDrawData &bdd)
 		// Add shadow.
 		auto node = new CBulkSceneNode(m_blocks_node, smgr, -1,
 			core::vector3df(1.5f, -1.5f, ZINDEX_SHADOW),
-			DEFAULT_TILE_SIZE
+			TILESIZE_DIM
 		);
 		node->drop();
 
@@ -438,7 +432,7 @@ void SceneWorldRender::assignNewBackground(BlockDrawData &bdd)
 	// New scene node
 	bdd.bulk->node = new CBulkSceneNode(m_blocks_node, smgr, -1,
 		core::vector3df(0, 0, z),
-		DEFAULT_TILE_SIZE
+		TILESIZE_DIM
 	);
 	bdd.bulk->node->drop();
 
@@ -499,8 +493,8 @@ CBulkSceneNode *SceneWorldRender::drawBottomLeftText(video::ITexture *texture)
 
 	// Align right
 	auto node = new CBulkSceneNode(m_blocks_node, m_gui->scenemgr, -1,
-		core::vector3df(DEFAULT_TILE_SIZE.Width - dim.Width - 1, 1, 0.5),
-		DEFAULT_TILE_SIZE
+		core::vector3df(TILESIZE - dim.Width - 1, 1, 0.5),
+		TILESIZE_DIM
 	);
 	node->drop();
 
@@ -520,8 +514,8 @@ CBulkSceneNode *SceneWorldRender::drawFullSizeText(video::ITexture *texture)
 
 	// Align right
 	auto node = new CBulkSceneNode(m_blocks_node, m_gui->scenemgr, -1,
-		core::vector3df(0, (DEFAULT_TILE_SIZE.Height - dim.Height) / 2, 0.5),
-		DEFAULT_TILE_SIZE
+		core::vector3df(0, (TILESIZE - dim.Height) / 2, 0.5),
+		TILESIZE_DIM
 	);
 	node->drop();
 
@@ -541,7 +535,7 @@ bool SceneWorldRender::assignBlockTexture(const BlockTile &tile, scene::ISceneNo
 
 	mat.forEachTexture([](video::SMaterialLayer &layer) {
 		layer.MinFilter = video::ETMINF_LINEAR_MIPMAP_LINEAR;
-		layer.LODBias = -8; // slightly shaper edges
+		layer.LODBias = -2; // slightly sharper edges
 	});
 
 	size_t index = 0;
@@ -637,8 +631,8 @@ void SceneWorldRender::updatePlayerPositions(float dtime)
 		// Draw the current player in front of all others
 		const float offset = ZINDEX_OFFSET_MY_PLAYER * (player->peer_id == my_peer_id);
 		core::vector3df nf_pos(
-			player->pos.X *  DEFAULT_TILE_SIZE.Width,
-			player->pos.Y * -DEFAULT_TILE_SIZE.Height,
+			player->pos.X *  TILESIZE,
+			player->pos.Y * -TILESIZE,
 			ZINDEX_SMILEY[player->godmode] + offset
 		);
 
@@ -684,8 +678,8 @@ void SceneWorldRender::updatePlayerPositions(float dtime)
 			auto nt_texture = m_gameplay->generateTexture(player->name);
 			auto nt_size = nt_texture->getOriginalSize();
 			auto nt = smgr->addBillboardSceneNode(nf,
-				core::dimension2d<f32>(nt_size.Width * 0.4f, nt_size.Height * 0.4f),
-				core::vector3df(0, -10, -5),
+				core::dimension2d<f32>(nt_size.Width * 0.5f, nt_size.Height * 0.5f),
+				core::vector3df(0, 1 - TILESIZE, -5),
 				(node_id + OFFSET_NAMETAG)
 			);
 
@@ -710,13 +704,13 @@ void SceneWorldRender::updatePlayerPositions(float dtime)
 				index = pair.second;
 			}
 
-			float scale = DEFAULT_SMILEY_SIZE.Width / DEFAULT_TILE_SIZE.Width;
+			float scale = DEFAULT_SMILEY_SIZE.Width / TILESIZE;
 			if (!std::isnan(smiley.size))
 				scale = smiley.size;
 
 			DEBUG_LOG("set index=%d, visible=%d, scale=%.2f\n", index, smiley.is_visible, scale);
 
-			((scene::IBillboardSceneNode *)nf)->setSize(DEFAULT_TILE_SIZE * scale);
+			((scene::IBillboardSceneNode *)nf)->setSize(TILESIZE_DIM * scale);
 
 			auto &mat = nf->getMaterial(0);
 			mat.setTexture(0, tex);
@@ -759,7 +753,7 @@ void SceneWorldRender::updatePlayerPositions(float dtime)
 			// OK, no change needed.
 		} else if (player->godmode) {
 			auto node = smgr->addBillboardSceneNode(nf,
-				core::dimension2d<f32>(18, 18),
+				TILESIZE_DIM * 2.0f,
 				core::vector3df(0, 0, 0.1),
 				(node_id + OFFSET_GOD_AURA)
 			);
@@ -777,8 +771,8 @@ void SceneWorldRender::updatePlayerPositions(float dtime)
 			// OK, no change needed.
 		} else if (speech_visible) {
 			auto node = smgr->addBillboardSceneNode(nf,
-				core::dimension2d<f32>(7, 7),
-				core::vector3df(8, 6, -0.1),
+				core::dimension2d<f32>(8, 8),
+				core::vector3df(9, 7, -0.1),
 				(node_id + OFFSET_SPEECH)
 			);
 
@@ -824,8 +818,8 @@ void SceneWorldRender::updateParticles(float dtime)
 		core::vector3df pos;
 		LocalPlayer *player = client->getPlayerNoLock(p.relative_to);
 		if (player) {
-			pos.X = player->pos.X *  DEFAULT_TILE_SIZE.Width;
-			pos.Y = player->pos.Y * -DEFAULT_TILE_SIZE.Height;
+			pos.X = player->pos.X *  TILESIZE;
+			pos.Y = player->pos.Y * -TILESIZE;
 		}
 
 		if (!regen_node) {
@@ -840,7 +834,7 @@ void SceneWorldRender::updateParticles(float dtime)
 
 		// 2 references: 1x ISceneManager, 1x irr_ptr
 		auto node = new CParticlesSceneNode(m_blocks_node, m_world_smgr, -1,
-			pos, DEFAULT_TILE_SIZE, p);
+			pos, TILESIZE_DIM, p);
 		p.scene_node.reset(node);
 
 		node->setBoundingBoxUnscaled(p.bbox);
