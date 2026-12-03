@@ -111,8 +111,13 @@ void SceneWorldRender::step(float dtime)
 			m_camera_pos.Y = y;
 		} else {
 			// Exponential-like interpolation
-			m_camera_pos.X += (x - m_camera_pos.X) * 5 * dtime;
-			m_camera_pos.Y += (y - m_camera_pos.Y) * 5 * dtime;
+			float dx = (x - m_camera_pos.X) * 5.0f * dtime;
+			float dy = (y - m_camera_pos.Y) * 5.0f * dtime;
+			// Do not move the camera on subtle changes
+			if (std::abs(dx) > 0.3f)
+				m_camera_pos.X += dx;
+			if (std::abs(dy) > 0.3f)
+				m_camera_pos.Y += dy;
 		}
 
 		setCamera(m_camera_pos);
@@ -177,10 +182,13 @@ void SceneWorldRender::forceRedraw()
 
 void SceneWorldRender::setCamera(core::vector3df pos)
 {
-	if (0) {
-		constexpr float DIV = 2.0f;
-		pos.X = std::roundf(pos.X * DIV) / DIV;
-		pos.Y = std::roundf(pos.Y * DIV) / DIV;
+	// Move the camera in 1 pixel steps.
+	// This eliminates aliasing effects at the cost of "stutters".
+	if (1) {
+		const float DIV = zoom_level * 0.25f;
+		// Some offset to avoid rounding down due to floating-point errors
+		pos.X = std::roundf(pos.X * DIV) / DIV + 0.01f;
+		pos.Y = std::roundf(pos.Y * DIV) / DIV + 0.01f;
 	}
 
 	// Z+ axis goes into the screen
