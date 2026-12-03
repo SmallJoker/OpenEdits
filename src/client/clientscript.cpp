@@ -123,7 +123,7 @@ void ClientScript::getVisuals(const BlockProperties *props, const BlockParams &p
 	if (!lua_isnil(L, -1)) {
 		std::string str = lua_tostring(L, -1);
 		if (str.size() > 200) {
-			logger(LL_WARN, "%s: overlay str too long for id=%d", __func__, props->id);
+			logger(LL_WARN, "%s(id=%d): overlay str too long", __func__, props->id);
 			str = str.substr(0, 200);
 		}
 		tce->overlay = std::move(str);
@@ -132,10 +132,11 @@ void ClientScript::getVisuals(const BlockProperties *props, const BlockParams &p
 	if (new_tile != tce->tile) {
 		if (props->tile_dependent_physics) {
 			// tile must be changed by the server!
-			luaL_error(L, "Block tile change must be initiated by server");
+			logger(LL_ERROR, "%s(id=%d): Block tile change must be initiated by server",
+				__func__, props->id);
+		} else {
+			tce->tile = new_tile;
 		}
-
-		tce->tile = new_tile;
 	}
 
 	logger(LL_DEBUG, "%s: id=%d -> tile=%d, str=%s", __func__,
