@@ -646,7 +646,10 @@ public:
 		m_time = time;
 	}
 
-	//void OnSetMaterial(const video::SMaterial &material) override
+	void OnSetMaterial(const video::SMaterial &material) override
+	{
+		m_mat = &material;
+	}
 
 	void OnSetConstants(video::IMaterialRendererServices *services, s32 user_data) override
 	{
@@ -677,7 +680,7 @@ public:
 #undef SET_VERTEX_CONSTANT
 
 		core::matrix4 matrix = driver->getTransform(video::ETS_TEXTURE_0);
-		services->setPixelShaderConstant(m_uTMatrix0, matrix.pointer(), 16);
+		services->setVertexShaderConstant(m_uTMatrix0, matrix.pointer(), 16);
 
 		const core::matrix4
 			&W = driver->getTransform(video::ETS_WORLD),
@@ -685,13 +688,31 @@ public:
 			&P = driver->getTransform(video::ETS_PROJECTION);
 
 		matrix = P * (V * W);
-		services->setPixelShaderConstant(m_uWVPMatrix, matrix.pointer(), 16);
+		services->setVertexShaderConstant(m_uWVPMatrix, matrix.pointer(), 16);
 
-		services->setPixelShaderConstant(m_uRelTime, m_time, 1);
+		services->setVertexShaderConstant(m_uRelTime, m_time, 1);
+
+		if (0) {
+			s32 id;
+			id = services->getPixelShaderConstantID("uTextureHeight");
+			if (id >= 0 && m_mat) {
+				s32 height = m_mat->getTexture(0)->getOriginalSize().Height;
+
+				services->setPixelShaderConstant(id, &height, 1);
+			}
+
+			id = services->getPixelShaderConstantID("uPixelsPerBlock");
+			if (id >= 0) {
+				int ppb = 32; // zoom_level * TILESIZE / 4;
+
+				services->setPixelShaderConstant(id, &ppb, 1);
+			}
+		}
 	}
 
 private:
 	bool m_initialized = false;
+	const video::SMaterial *m_mat = nullptr;
 	s32 m_uTMatrix0;
 	s32 m_uWVPMatrix;
 	s32 m_uRelTime;

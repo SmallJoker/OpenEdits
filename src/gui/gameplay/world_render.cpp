@@ -125,11 +125,7 @@ void SceneWorldRender::step(float dtime)
 	updatePlayerPositions(dtime);
 	updateParticles(dtime);
 
-	if (zoom_factor < 0.8f)
-		zoom_factor = 0.8f;
-	if (zoom_factor > 3.0f)
-		zoom_factor = 3.0f;
-
+	zoom_level = std::clamp(zoom_level, 3, 10);
 
 	{
 		auto draw_area = m_gameplay->getDrawArea();
@@ -138,8 +134,8 @@ void SceneWorldRender::step(float dtime)
 
 		core::matrix4 proj;
 		proj.buildProjectionMatrixOrthoLH(
-			draw_area.getWidth() / zoom_factor,
-			draw_area.getHeight() / zoom_factor,
+			draw_area.getWidth() / (zoom_level * 0.25f),
+			draw_area.getHeight() / (zoom_level * 0.25f),
 			100, 1000);
 		m_camera->setProjectionMatrix(proj, true);
 
@@ -181,8 +177,16 @@ void SceneWorldRender::forceRedraw()
 
 void SceneWorldRender::setCamera(core::vector3df pos)
 {
+	if (0) {
+		constexpr float DIV = 2.0f;
+		pos.X = std::roundf(pos.X * DIV) / DIV;
+		pos.Y = std::roundf(pos.Y * DIV) / DIV;
+	}
+
+	// Z+ axis goes into the screen
+	pos.Z = -100;
 	m_camera->setPosition(pos);
-	pos.Z += 1000;
+	pos.Z = 0;
 	m_camera->setTarget(pos);
 	m_camera->updateAbsolutePosition();
 }
@@ -488,7 +492,7 @@ CBulkSceneNode *SceneWorldRender::drawBottomLeftText(video::ITexture *texture)
 {
 	auto dim_i = texture->getOriginalSize();
 	core::dimension2df dim;
-	dim.Height = 5;
+	dim.Height = TILESIZE / 2;
 	dim.Width = (float)dim_i.Width / dim_i.Height * dim.Height;
 
 	// Align right
@@ -509,7 +513,7 @@ CBulkSceneNode *SceneWorldRender::drawFullSizeText(video::ITexture *texture)
 {
 	auto dim_i = texture->getOriginalSize();
 	core::dimension2df dim;
-	dim.Height = 8;
+	dim.Height = TILESIZE * 4 / 5;
 	dim.Width = (float)dim_i.Width / dim_i.Height * dim.Height;
 
 	// Align right
@@ -520,10 +524,25 @@ CBulkSceneNode *SceneWorldRender::drawFullSizeText(video::ITexture *texture)
 	node->drop();
 
 	node->setVertexSize(dim);
-	node->getMaterial(0).setTexture(0, texture);
-	node->getMaterial(0).MaterialType = video::EMT_TRANSPARENT_ALPHA_CHANNEL_REF;
+	auto &mat = node->getMaterial(0);
+	mat.setTexture(0, texture);
+	mat.MaterialType = video::EMT_TRANSPARENT_ALPHA_CHANNEL_REF;
 
 	return node;
+}
+
+static video::SMaterialLayer LAYER_DEFAULTS;
+
+namespace {
+struct Init {
+	Init() {
+		LAYER_DEFAULTS.MinFilter = video::ETMINF_LINEAR_MIPMAP_NEAREST;
+		LAYER_DEFAULTS.LODBias = -6; // slightly sharper edges
+		LAYER_DEFAULTS.TextureWrapU = video::ETC_MIRROR;
+		LAYER_DEFAULTS.TextureWrapV = video::ETC_MIRROR;
+		LAYER_DEFAULTS.TextureWrapW = video::ETC_MIRROR;
+	}
+} foobar;
 }
 
 bool SceneWorldRender::assignBlockTexture(const BlockTile &tile, scene::ISceneNode *node)
@@ -533,10 +552,7 @@ bool SceneWorldRender::assignBlockTexture(const BlockTile &tile, scene::ISceneNo
 	// For EMT_TRANSPARENT_ALPHA_CHANNEL_REF : alpha threshold to clip
 	mat.MaterialTypeParam = 0.5f;
 
-	mat.forEachTexture([](video::SMaterialLayer &layer) {
-		layer.MinFilter = video::ETMINF_LINEAR_MIPMAP_LINEAR;
-		layer.LODBias = -2; // slightly sharper edges
-	});
+	mat.TextureLayers[0] = LAYER_DEFAULTS;
 
 	size_t index = 0;
 	if (tile.textures.size() > 1) {
@@ -578,6 +594,13 @@ void SceneWorldRender::updateAnimation(float dtime)
 	}
 }
 
+static void apply_alpha_material(video::SMaterial &mat)
+{
+	mat.MaterialType = video::EMT_TRANSPARENT_ALPHA_CHANNEL;
+	mat.forEachTexture([](video::SMaterialLayer &layer) {
+		layer.LODBias = -6;
+	});
+}
 
 void SceneWorldRender::updatePlayerPositions(float dtime)
 {
@@ -667,12 +690,7 @@ void SceneWorldRender::updatePlayerPositions(float dtime)
 			);
 
 			auto &nf_mat = nf->getMaterial(0);
-				nf_mat.MaterialType = video::EMT_TRANSPARENT_ALPHA_CHANNEL;
-			nf_mat.forEachTexture([](video::SMaterialLayer &layer) {
-				layer.MinFilter = video::ETMINF_LINEAR_MIPMAP_LINEAR;
-				layer.MagFilter = video::ETMAGF_LINEAR;
-			});
-
+			apply_alpha_material(nf_mat);
 
 			// Add nametag
 			auto nt_texture = m_gameplay->generateTexture(player->name);
@@ -684,7 +702,6 @@ void SceneWorldRender::updatePlayerPositions(float dtime)
 			);
 
 			auto &nt_mat = nt->getMaterial(0);
-			//nt_mat.MaterialType = video::EMT_TRANSPARENT_ALPHA_CHANNEL_REF;
 			nt_mat.setTexture(0, nt_texture);
 		}
 
@@ -759,7 +776,7 @@ void SceneWorldRender::updatePlayerPositions(float dtime)
 			);
 
 			auto &mat = node->getMaterial(0);
-			mat.MaterialType = video::EMT_TRANSPARENT_ALPHA_CHANNEL;
+			apply_alpha_material(mat);
 			mat.setTexture(0, tex_god_aura);
 		} else {
 			ga->remove();
@@ -777,7 +794,7 @@ void SceneWorldRender::updatePlayerPositions(float dtime)
 			);
 
 			auto &mat = node->getMaterial(0);
-			mat.MaterialType = video::EMT_TRANSPARENT_ALPHA_CHANNEL;
+			apply_alpha_material(mat);
 			mat.setTexture(0, tex_speech);
 		} else {
 			// TODO: A fade animation (shrink or alpha) would be nice.

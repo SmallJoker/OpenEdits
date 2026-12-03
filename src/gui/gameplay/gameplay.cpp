@@ -285,9 +285,9 @@ void SceneGameplay::step(float dtime)
 {
 	m_world_render->step(dtime);
 	{
-		auto *cam_pos = m_world_render->getCameraPos();
+		auto cam_pos = m_world_render->getCameraPos();
 		m_soundplayer->updateListener(core::vector2df(
-			cam_pos->X / TILESIZE, cam_pos->Y / -TILESIZE
+			cam_pos.X / TILESIZE, cam_pos.Y / -TILESIZE
 		));
 	}
 	m_soundplayer->step();
@@ -563,9 +563,9 @@ bool SceneGameplay::OnEvent(const SEvent &e)
 				}
 
 				{
-					float dir = e.MouseInput.Wheel > 0 ? 1 : -1;
+					int dir = e.MouseInput.Wheel > 0 ? 1 : -1;
 
-					m_world_render->zoom_factor *= (1 + dir * 0.1);
+					m_world_render->zoom_level += dir;
 				}
 				break;
 			default: break;

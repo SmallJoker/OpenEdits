@@ -9,7 +9,6 @@ varying vec4 vVertexColor;
 void main(void)
 {
 	gl_Position = uWVPMatrix * vec4(inVertexPosition, 1.0);
-	gl_PointSize = 1.0;
 
 	vec4 TextureCoord0 = vec4(inTexCoord0.x, inTexCoord0.y, 1.0, 1.0);
 	vTextureCoord0 = vec4(uTMatrix0 * TextureCoord0).xy;

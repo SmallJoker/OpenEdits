@@ -33,10 +33,10 @@ public:
 	void draw();
 	void step(float dtime);
 
-	core::vector3df *getCameraPos() { return &m_camera_pos; }
+	core::vector3df getCameraPos() { return m_camera_pos; }
 	core::line3df getShootLine(core::vector2di mousepos);
 
-	f32 zoom_factor = 1.5f;
+	int zoom_level = 6; ///< in 0.25 steps. 4 -> TILESIZE
 
 	void forceRedraw();
 	inline void forceShowNametags(bool v) { m_nametag_force_show = v; }
