@@ -110,14 +110,14 @@ void SceneWorldRender::step(float dtime)
 			m_camera_pos.X = x;
 			m_camera_pos.Y = y;
 		} else {
-			// Exponential-like interpolation
-			float dx = (x - m_camera_pos.X) * 5.0f * dtime;
-			float dy = (y - m_camera_pos.Y) * 5.0f * dtime;
+			float damp = 1.0f - std::expf(-dtime / 0.2f);
+			float dx = x - m_camera_pos.X;
+			float dy = y - m_camera_pos.Y;
 			// Do not move the camera on subtle changes
-			if (std::abs(dx) > 0.3f)
-				m_camera_pos.X += dx;
-			if (std::abs(dy) > 0.3f)
-				m_camera_pos.Y += dy;
+			if (std::abs(dx) * zoom_level > TILESIZE * 2)
+				m_camera_pos.X += dx * damp;
+			if (std::abs(dy) * zoom_level > TILESIZE * 2)
+				m_camera_pos.Y += dy * damp;
 		}
 
 		setCamera(m_camera_pos);
