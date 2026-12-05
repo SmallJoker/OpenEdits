@@ -1,6 +1,7 @@
 // Re-inventing the wheel
 
 #include "logger.h"
+#include "startup.h"
 #include "utils.h" // strsplit
 #include <algorithm> // std::sort
 #include <map>
@@ -46,9 +47,8 @@ struct {
 	{ "debug", "debug", "\e[1;30m" }  // grey
 };
 
-static void do_log_level_overrides()
+void Logger::applyOverrides(const char *var_cstr)
 {
-	const char *var_cstr = getenv("OE_DEBUG");
 	if (!var_cstr)
 		return;
 
@@ -129,7 +129,7 @@ void Logger::doLogStartup()
 
 	startup_time = timestamp_now;
 
-	do_log_level_overrides();
+	applyOverrides(getenv("OE_DEBUG"));
 }
 
 Logger::Logger(const char *name, LogLevel default_ll) :

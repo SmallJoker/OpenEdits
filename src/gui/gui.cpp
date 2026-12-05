@@ -6,6 +6,7 @@
 #include "core/logger.h"
 #include "core/macros.h"
 #include "core/profiler.h"
+#include "core/startup.h"
 #include "guilayout/guilayout_irrlicht.h"
 #include "guiscript.h"
 #include <chrono>
@@ -48,6 +49,26 @@ Gui::Gui()
 	params.Stencilbuffer = false;
 	params.EventReceiver = this;
 	params.WindowResizable = 1; // Haiku (SDL2) does not like = 2
+
+	{
+		// Overwrites
+
+		if (g_cli_options.vsync)
+			params.Vsync = *g_cli_options.vsync;
+
+		const std::string &driver = g_cli_options.video_driver;
+		if (!driver.empty()) {
+			if (driver == "opengl")
+				params.DriverType = video::EDT_OPENGL;
+			else if (driver == "opengl3")
+				params.DriverType = video::EDT_OPENGL3;
+			else if (driver == "gles2")
+				params.DriverType = video::EDT_OGLES2;
+			else
+				logger(LL_WARN, "Unknown driver '%s'", driver.c_str());
+		}
+	}
+
 
 	m_device = createDeviceEx(params);
 
@@ -122,7 +143,15 @@ void Gui::run()
 	setWindowTitle();
 	getHandler(m_scenetype)->OnOpen();
 
-	auto t_last = std::chrono::steady_clock::now();
+	auto get_time = []() {
+		return std::chrono::steady_clock::now();
+	};
+
+	auto t_last = get_time();
+
+	const float fixed_dtime_target = g_cli_options.fps_max
+		? 1.0f / *g_cli_options.fps_max
+		: 0.0f;
 
 	constexpr float SERVER_TICK = 0.1f;
 	float server_tick_bank = 0;
@@ -130,7 +159,7 @@ void Gui::run()
 		float dtime;
 		{
 			// Measure precise timings
-			auto t_now = std::chrono::steady_clock::now();
+			auto t_now = get_time();
 			dtime = std::chrono::duration<float>(t_now - t_last).count();
 			t_last = t_now;
 		}
@@ -227,6 +256,16 @@ void Gui::run()
 		drawPopup(dtime);
 
 		driver->endScene();
+
+		if (fixed_dtime_target) {
+			auto t_now = get_time();
+			float delay = fixed_dtime_target -
+				std::chrono::duration<float>(t_now - t_last).count();
+			if (delay > 0.0f) {
+				sleep_ms(delay * 1000.0f + 0.5f);
+				if (0) printf("%.5f\n", delay);
+			}
+		}
 	}
 
 	getHandler(m_scenetype)->OnClose();

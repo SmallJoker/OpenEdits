@@ -12,6 +12,7 @@ enum LogLevel {
 class Logger {
 public:
 	static void doLogStartup();
+	static void applyOverrides(const char *source);
 
 	Logger(const char *name, LogLevel default_ll = LL_DEBUG);
 	inline const char *getName() const { return m_name; }

@@ -75,6 +75,17 @@ Permission/player flag examples:
  * `--is-up ADDRESS`
      * Checks whether the server is online. Exit code 0 when online.
 
+Options to override the defaults:
+
+ * `--driver NAME`
+     * One of `opengl` (default), `opengl3`, `gles2`.
+ * `--logger LIST`
+     * Same as `OE_DEBUG`, but as command-line argument
+ * `--vsync 0/1`
+     * Whether to use VSync (default: on)
+ * `--fps-max NUMBER`
+     * Software-based framerate limit
+
 
 **World import/export**
 

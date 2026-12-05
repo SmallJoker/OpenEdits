@@ -4,12 +4,14 @@
 #include "core/logger.h"
 #include "core/network_enums.h"
 #include "core/packet.h"
+#include "core/startup.h"
 #include "core/systemglue.h"
 #include "core/utils.h" // to_player_name
 #include "server/database_auth.h" // AuthAccount
 #include "server/server.h"
 #include "version.h"
 #include <fstream>
+#include <optional>
 #include <string.h> // strcmp
 
 #if BUILD_CLIENT
@@ -253,91 +255,225 @@ static bool try_get_password_from_file(const char *arg, std::string &out)
 	return true;
 }
 
-static int parse_args(int argc, char *argv[])
+// -------------- Argument parsing --------------
+
+static bool next_arg(char **&argv, bool required)
 {
-	if (argc < 2)
-		return BUILD_CLIENT ? run_client() : run_server();
+	assert(*argv);
 
-	const char *MISSING_ARGS = "-!- Incorrect number of arguments. Expected: ";
+	if (0) {
+	error_exit:
+		fprintf(stderr, "-!- Insufficient arguments after '%s'\n", *argv);
+		exit(EXIT_FAILURE);
+	}
 
-	if (strcmp(argv[1], "--version") == 0) {
+	if (!argv[1]) {
+		if (required)
+			goto error_exit;
+		return false;
+	}
+	if (argv[1][0] == '\0') {
+		if (required)
+			goto error_exit;
+
+		argv++;
+		return false;
+	}
+
+	argv++;
+	return true;
+}
+
+static void mark_handled(char **argv, int count)
+{
+	while (count --> 0)
+		argv[0 - count][0] = '\0';
+}
+
+CommandLineOptions g_cli_options;
+
+static void parse_options(int argc, char *argv[])
+{
+	for (int i = 0; i < (argc - 1); ++i) {
+		next_arg(argv, false); // Also skips the executable name
+
+		if (strcmp(*argv, "--vsync") == 0) {
+			next_arg(argv, true);
+			int64_t ival;
+			if (string2int64(*argv, &ival))
+				g_cli_options.vsync = ival;
+			mark_handled(argv, 2);
+			continue;
+		}
+		if (strcmp(*argv, "--fps-max") == 0) {
+			next_arg(argv, true);
+			int64_t ival;
+			if (string2int64(*argv, &ival))
+				g_cli_options.fps_max = ival;
+			mark_handled(argv, 2);
+			continue;
+		}
+		if (strcmp(*argv, "--driver") == 0) {
+			next_arg(argv, true);
+			g_cli_options.video_driver = *argv;
+			mark_handled(argv, 2);
+			continue;
+		}
+		if (strcmp(*argv, "--logger") == 0) {
+			next_arg(argv, true);
+			Logger::applyOverrides(*argv);
+			mark_handled(argv, 2);
+			continue;
+		}
+	}
+}
+
+/// @return Exit status code
+static int parse_action(int argc, char *argv[])
+{
+	enum Action {
+		A_VERSION,
+		A_UNITTEST,
+		A_DECOMPRESS,
+		A_RUN_SERVER,
+		A_SETPASS,
+		A_SETROLE,
+		A_RUN_CLIENT,
+		A_IS_UP,
+		A_UNKNOWN,
+	} action = BUILD_CLIENT ? A_RUN_CLIENT : A_RUN_SERVER;
+
+	struct ActionDef {
+		int min_args;
+		const char *arg;
+		Action a;
+	} all_actions[] {
+		{ 0, "--version",    A_VERSION },
+		{ 0, "--unittest",   A_UNITTEST },
+		{ 1, "--decompress", A_DECOMPRESS},
+		{ 0, "--server",     A_RUN_SERVER },
+		{ 2, "--setpass",    A_SETPASS },
+		{ 2, "--setrole",    A_SETROLE },
+		{ 2, "--go",         A_RUN_CLIENT },
+		{ 1, "--is-up",      A_IS_UP },
+
+		{ 0, nullptr, A_UNKNOWN }, // terminator  \.(=.=)
+	};
+
+	char **action_argv = nullptr;
+	for (int i = 0; i < (argc - 1); ++i) {
+		next_arg(argv, false); // Also skips the executable name
+
+		bool handled = false;
+		for (ActionDef *def = all_actions; def->arg; ++def) {
+			if (strcmp(*argv, def->arg) != 0)
+				continue;
+
+			if (action_argv) {
+				fprintf(stderr, "-!- Cannot decide between actions '%s' and '%s'.\n",
+					action_argv[-1], *argv
+				);
+				return EXIT_FAILURE;
+			}
+
+			action_argv = argv + 1;
+			for (int n = 0; n < def->min_args; ++n)
+				next_arg(argv, true);
+
+			action = def->a;
+			handled = true;
+			break;
+		}
+
+		if (!handled && strstr(*argv, "--") == *argv)
+			fprintf(stderr, "-!- Ignoring unknown argument: %s\n", *argv);
+	}
+
+	if (action_argv) {
+		argc = argc - (action_argv - argv);
+		argv = action_argv;
+	}
+
+	switch (action) {
+	case A_VERSION:
 		puts(VERSION_STRING);
 		return EXIT_SUCCESS;
-	}
-	if (strcmp(argv[1], "--unittest") == 0) {
-		// Depends on BlockManager and ENet
-		int gui_test_nr = -1;
-		if (argc >= 3)
-			gui_test_nr = atoi(argv[2]);
-		unittest(gui_test_nr);
-		return EXIT_SUCCESS;
-	}
-	if (strcmp(argv[1], "--decompress") == 0) {
-		if (argc != 3) {
-			fprintf(stderr, "%s--decompress FILEPATH\n", MISSING_ARGS);
-			return EXIT_FAILURE;
+
+	case A_UNITTEST:
+		{
+			// Depends on BlockManager and ENet
+			int64_t gui_test_nr = -1;
+			if (*argv)
+				string2int64(*argv, &gui_test_nr);
+			unittest(gui_test_nr);
 		}
+		return EXIT_SUCCESS;
+
+	case A_DECOMPRESS:
+		next_arg(argv, true);
 		try {
-			EEOconverter::inflate(argv[2]);
+			EEOconverter::inflate(*argv);
 			return EXIT_SUCCESS;
 		} catch (std::runtime_error &e) {
 			fprintf(stderr, "%s\n", e.what());
 		}
 		return EXIT_FAILURE;
-	}
-	if (strcmp(argv[1], "--server") == 0) {
+
+	case A_RUN_SERVER:
 		// Dedicated server
 		return run_server();
-	}
-	if (strcmp(argv[1], "--setpass") == 0) {
-		if (argc != 4) {
-			fprintf(stderr, "%s--setrole USERNAME PASSWORD|@FILE\n", MISSING_ARGS);
-			return EXIT_FAILURE;
-		}
-		std::string pass;
-		bool ok = try_get_password_from_file(argv[3], pass);
-		if (!ok)
-			return EXIT_FAILURE;
-		return server_setpass(argv[2], pass.c_str());
-	}
-	if (strcmp(argv[1], "--setrole") == 0) {
-		if (argc != 4) {
-			fprintf(stderr, "%s--setrole USERNAME ROLE\n", MISSING_ARGS);
-			return EXIT_FAILURE;
-		}
-		return server_setrole(argv[2], argv[3]);
-	}
 
-	if (strcmp(argv[1], "--go") == 0) {
+	case A_SETPASS:
+		{
+			std::string pass;
+			bool ok = try_get_password_from_file(argv[1], pass);
+			if (!ok)
+				return EXIT_FAILURE;
+			return server_setpass(argv[0], pass.c_str());
+		}
+
+	case A_SETROLE:
+		return server_setrole(argv[0], argv[1]);
+
+	case A_RUN_CLIENT:
 #if BUILD_CLIENT
-		if (argc != 4 && argc != 5) {
-			fprintf(stderr, "%s--go USERNAME PASSWORD|@FILE [WORLD_ID]\n", MISSING_ARGS);
-			return EXIT_FAILURE;
+		if (action_argv) { // explicit arguments
+			start_data.nickname = argv[0];
+
+			bool ok = try_get_password_from_file(argv[1], start_data.password);
+			if (!ok)
+				return EXIT_FAILURE;
+
+			argv += 1;
+			// Optional WORLD_ID
+			if (next_arg(argv, false))
+				start_data.world_id = argv[0];
+			// else: empty
 		}
-		start_data.nickname = argv[2];
-
-		bool ok = try_get_password_from_file(argv[3], start_data.password);
-		if (!ok)
-			return EXIT_FAILURE;
-
-		if (argc > 4)
-			start_data.world_id = argv[4];
-		// else: empty
 #endif
 
 		// Login to server
 		return run_client();
-	}
-	if (strcmp(argv[1], "--is-up") == 0) {
-		if (argc < 3) {
-			fprintf(stderr, "%s%s ADDRESS\n", argv[1], MISSING_ARGS);
-			return EXIT_FAILURE;
-		}
-		return check_is_up(argv[2]);
+
+	case A_IS_UP:
+		return check_is_up(argv[0]);
+
+	case A_UNKNOWN:
+		break;
 	}
 
 	puts("-!- Unknown command line option.");
 	return EXIT_FAILURE;
+}
+
+static int parse_args(int argc, char *argv[])
+{
+	if (argc < 2)
+		return BUILD_CLIENT ? run_client() : run_server();
+
+	parse_options(argc, argv);
+
+	return parse_action(argc, argv);
 }
 
 int main(int argc, char *argv[])
