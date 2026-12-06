@@ -447,6 +447,17 @@ bool World::setBlockTiles(PositionRange &range, bid_t block_id, int tile)
 
 	const O op = range.op;
 
+	// Test conditions:
+	//   CPU @ 800 MHz (min)
+	//   GCC 14.2.0, -O3,
+	//   400x400 world, each block touched, using slow path.
+	//              PROP_SET   PROP_ADD
+	// Switch-case  3.89 ms    4.02 ms
+	// LUT          3.74 ms    3.75 ms
+
+	u8 conversion_LUT[16];
+	static_assert(sizeof(conversion_LUT) == Block::TILES_MAX + 1, "?");
+
 	core::rect<u16> rect = make_rect_not_modified();
 	blockpos_t pos;
 
@@ -461,25 +472,29 @@ bool World::setBlockTiles(PositionRange &range, bid_t block_id, int tile)
 		goto done;
 	}
 
+	// ------ Slow path ------
+
+	switch (op) {
+		case O::PROP_SET:
+			memset(conversion_LUT, tile, sizeof(conversion_LUT));
+			break;
+		case O::PROP_ADD:
+			for (unsigned i = 0; i <= Block::TILES_MAX; ++i) {
+				// Disallow overflows and underflows
+				int sum = i + tile;
+				conversion_LUT[i] = i + (sum == (int)(uint8_t)sum) * tile;
+			}
+			break;
+		default:
+			throw std::runtime_error("invalid PositionRange operator");
+	}
+
 	for (bool ok = range.iteratorStart(this, &pos); ok; ok = range.iteratorNext(&pos)) {
 		Block &b = getBlockRefNoCheck(pos);
 		if (b.id != block_id)
 			continue;
 
-		int sum;
-		switch (op) {
-			case O::PROP_SET:
-				b.tile = tile;
-				break;
-			case O::PROP_ADD:
-				// Disallow underflows
-				// Issue: (255 + N) becomes 0 too.
-				sum = tile + (int)b.tile;
-				b.tile = (sum == (int)(uint8_t)sum) * sum;
-				break;
-			default:
-				goto done; // invalid
-		}
+		b.tile = conversion_LUT[b.tile];
 		rect.addInternalPoint(pos);
 	}
 

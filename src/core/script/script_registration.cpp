@@ -242,6 +242,8 @@ int Script::l_change_block(lua_State *L)
 			size_t i = luaL_checkint(L, -2) - 1;
 			if (i >= tiles.size())
 				tiles.resize(i + 1);
+			if (i > Block::TILES_MAX)
+				luaL_error(L, "max=%d tile count exceeded. block_id=%d", Block::TILES_MAX, id);
 
 			BlockTile &tile = tiles.at(i);
 			tile = BlockTile(); // reset this def

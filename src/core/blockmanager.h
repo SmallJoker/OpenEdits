@@ -89,7 +89,7 @@ struct BlockProperties {
 	static const u32 COLOR_DEFAULT_TRANSPARENT = 0x00101010;
 
 	u32 color = COLOR_DEFAULT_TRANSPARENT; // AARRGGBB minimap color
-	// maximal count of tiles: 8 (3 bits from Block struct)
+	// maximal count of usable tiles: Block::TILES_MAX (= 15)
 	std::vector<BlockTile> tiles; // usually: [0] = normal, [1] = active
 	void setTiles(std::vector<BlockDrawType> types);
 	const BlockTile &getTileRef(const Block b) const;
