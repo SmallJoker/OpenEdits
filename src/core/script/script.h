@@ -134,7 +134,8 @@ public:
 	static int writeBlockParams(lua_State *L, const BlockParams &params);
 
 protected:
-	virtual int implWorldSetTile(PositionRange range, bid_t block_id, int tile) = 0;
+	virtual int implWorldSetTile(PositionRange range,
+		const BlockProperties &props, int tile) = 0;
 
 
 protected:

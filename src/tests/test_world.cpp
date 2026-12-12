@@ -1,4 +1,5 @@
 #include "unittest_internal.h"
+#include "core/blockmanager.h"
 #include "core/operators.h" // PositionRange
 #include "core/packet.h"
 #include "core/world.h"
@@ -119,27 +120,33 @@ static void test_positionrange_world
 #endif
 
 	PositionRange range;
-	range.type = PositionRange::PRT_AREA;
+	range.type = PositionRange::PRT_ENTIRE_WORLD;
 	range.op = PositionRange::PROP_ADD;
 	range.minp = blockpos_t(0, 0);
 	range.maxp = blockpos_t(400, 400); // entire world
 
+	const bid_t block_id = Block::ID_TELEPORTER;
+	const BlockProperties *props = g_blockmanager->getProps(block_id);
+	CHECK(props);
 	for (Block *b = w.begin(); b != w.end(); ++b)
-		*b = Block(100);
+		*b = Block(block_id);
 
 	Block b;
 	u8 tile = 0;
-	CHECK(w.getBlock({1, 2}, &b) && b.id == 100 && b.tile == tile);
+	CHECK(w.getBlock({1, 2}, &b) && b.id == block_id && b.tile == tile);
 
 	// Update the entire world
 	tile = 3;
+	// sleep_ms(2000); // get the CPU to idle
 	unittest_tic();
-	bool modified_1 = w.setBlockTiles(range, 100, tile);
+	bool modified_1 = w.setBlockTiles(true, range, *props, tile);
 	unittest_toc("setBlockTiles"); // 800-900 us for 400 * 400 tiles
-	CHECK(w.getBlock({1, 2}, &b) && b.id == 100 && b.tile == tile);
+	CHECK(w.getBlock({1, 2}, &b) && b.id == block_id && b.tile == tile);
+	CHECK(modified_1);
 
-	bool modified_2 = w.setBlockTiles(range, 101, tile);
-	CHECK(modified_1 && !modified_2);
+	// Try the same, no change.
+	bool modified_2 = w.setBlockTiles(true, range, *props, tile);
+	CHECK(!modified_2);
 }
 
 void unittest_world()

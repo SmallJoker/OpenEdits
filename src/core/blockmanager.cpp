@@ -10,6 +10,14 @@ BlockManager *g_blockmanager = nullptr;
 
 static Logger logger("BlockManager", LL_INFO);
 
+bool BlockTile::haveSamePhysics(const BlockTile &other) const
+{
+	bool solid_this  = this->type == BlockDrawType::Solid;
+	bool solid_other = other.type == BlockDrawType::Solid;
+	return solid_this == solid_other;
+}
+
+
 BlockProperties::BlockProperties(bid_t id, BlockDrawType type) :
 	id(id)
 {
@@ -147,13 +155,15 @@ void BlockManager::sanityCheck()
 					logger(LL_ERROR, "Pack texture '%s' not found", pack->name.c_str());
 			}
 
+			ASSERT_FORCED(prop->tiles.size() <= Block::TILES_MAX,
+				"too many tiles for block_id=" + std::to_string(prop->id));
+
 			if (prop->tile_dependent_physics == -1) {
 				// Help to make sure that the clients' prediction is always correct
 				prop->tile_dependent_physics = 0;
-				bool first_solid = (prop->tiles[0].type == BlockDrawType::Solid);
+				const BlockTile &first = prop->tiles[0];
 				for (const BlockTile &tile : prop->tiles) {
-					bool is_solid = (tile.type == BlockDrawType::Solid);
-					if (first_solid != is_solid) {
+					if (!first.haveSamePhysics(tile)) {
 						prop->tile_dependent_physics = 1;
 						break;
 					}

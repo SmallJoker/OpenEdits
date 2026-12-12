@@ -56,6 +56,9 @@ struct BlockTile {
 		textures.resize(1);
 	}
 
+	/// Cross-reference to `tile_dependent_physics`
+	bool haveSamePhysics(const BlockTile &other) const;
+
 	/// Defines the rendering mode of this tile
 	/// Solid+Background: no alpha, Action: alpha_ref, Decoration: alpha
 	BlockDrawType type = BlockDrawType::Invalid;

@@ -10,6 +10,7 @@
 
 class BlockManager;
 class Packet;
+struct BlockProperties;
 struct PositionRange;
 struct WorldMeta;
 
@@ -131,7 +132,8 @@ public:
 	Block *updateBlock(BlockUpdate bu);
 	/// IMPORTANT! 'checkUpdateBlockNeeded' must guard this call!
 	Block &updateBlockNoCheck(const BlockUpdate &bu);
-	bool setBlockTiles(PositionRange &range, bid_t block_id, int tile);
+	bool setBlockTiles(bool allow_physics_change, PositionRange &range,
+		const BlockProperties &props, int tile);
 
 	// BlockParams must be changed with updateBlock to ensure correct types
 	const BlockParams *getParamsPtr(blockpos_t pos) const;

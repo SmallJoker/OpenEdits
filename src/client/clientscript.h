@@ -29,7 +29,8 @@ protected:
 	static int l_is_me(lua_State *L);
 	static int l_world_update_tiles(lua_State *L);
 
-	int implWorldSetTile(PositionRange range, bid_t block_id, int tile) override;
+	int implWorldSetTile(PositionRange range,
+		const BlockProperties &props, int tile) override;
 
 	// -------- Callbacks
 public:

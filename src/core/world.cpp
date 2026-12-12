@@ -441,11 +441,10 @@ Block &World::updateBlockNoCheck(const BlockUpdate &bu)
 	return ref;
 }
 
-bool World::setBlockTiles(PositionRange &range, bid_t block_id, int tile)
+bool World::setBlockTiles(bool allow_physics_change, PositionRange &range,
+	const BlockProperties &props, int tile)
 {
-	using O = PositionRange::Operator;
-
-	const O op = range.op;
+	const bid_t block_id = props.id;
 
 	// Test conditions:
 	//   CPU @ 800 MHz (min)
@@ -453,50 +452,76 @@ bool World::setBlockTiles(PositionRange &range, bid_t block_id, int tile)
 	//   400x400 world, each block touched, using slow path.
 	//              PROP_SET   PROP_ADD
 	// Switch-case  3.89 ms    4.02 ms
-	// LUT          3.74 ms    3.75 ms
+	// LUT          3.77 ms    3.77 ms
+	//
+	// Fast path with LUT: 1.66 ms (without integer divisions)
 
-	u8 conversion_LUT[16];
-	static_assert(sizeof(conversion_LUT) == Block::TILES_MAX + 1, "?");
+	u8 conversion_LUT[Block::TILES_MAX + 1];
 
-	core::rect<u16> rect = make_rect_not_modified();
-	blockpos_t pos;
+	for (unsigned i = 0; i < sizeof(conversion_LUT); ++i) {
+		u8 new_tile;
 
-	if (range.type == PositionRange::PRT_ENTIRE_WORLD && op == O::PROP_SET) {
-		// Optimization
-		for (Block *b = begin(); b != end(); ++b) {
-			if (b->id == block_id) {
-				b->tile = tile;
-				rect.addInternalPoint(getBlockPos(b));
-			}
-		}
-		goto done;
-	}
-
-	// ------ Slow path ------
-
-	switch (op) {
+		using O = PositionRange::Operator;
+		switch (range.op) {
 		case O::PROP_SET:
-			memset(conversion_LUT, tile, sizeof(conversion_LUT));
+			new_tile = tile;
 			break;
 		case O::PROP_ADD:
-			for (unsigned i = 0; i <= Block::TILES_MAX; ++i) {
+			{
 				// Disallow overflows and underflows
 				int sum = i + tile;
-				conversion_LUT[i] = i + (sum == (int)(uint8_t)sum) * tile;
+				new_tile = i + (sum == (int)(uint8_t)sum) * tile;
 			}
 			break;
 		default:
 			throw std::runtime_error("invalid PositionRange operator");
+		}
+
+		// Check PositionRange::Operator before applying.
+		bool may_change = i < props.tiles.size() && new_tile < props.tiles.size()
+			&& (allow_physics_change || props.tiles[new_tile].haveSamePhysics(props.tiles[i]));
+		conversion_LUT[i] = may_change ? new_tile : i;
 	}
 
+	core::rect<u16> rect = make_rect_not_modified();
+	blockpos_t pos;
+
+	if (range.type == PositionRange::PRT_ENTIRE_WORLD) {
+		// Optimization (fast path)
+		Block *b = begin();
+		for (pos.Y = 0; pos.Y < m_size.Y; ++pos.Y)
+		for (pos.X = 0; pos.X < m_size.X; ++pos.X, ++b) {
+			if (b->id != block_id)
+				continue;
+
+			u8 t_old = b->tile;
+			u8 t_new = conversion_LUT[t_old];
+			if (t_new != t_old) {
+				b->tile = t_new;
+				// Do NOT use `getBlockPos` here! Its division slows doen
+				// the loop by several milliseconds (test conditions above)
+				rect.addInternalPoint(pos);
+			}
+		}
+		ASSERT_FORCED(b == end(), "incorrect loop");
+		goto done;
+	}
+
+	// ------ Slow path ------
+{
 	for (bool ok = range.iteratorStart(this, &pos); ok; ok = range.iteratorNext(&pos)) {
 		Block &b = getBlockRefNoCheck(pos);
 		if (b.id != block_id)
 			continue;
 
-		b.tile = conversion_LUT[b.tile];
-		rect.addInternalPoint(pos);
+		u8 t_old = b.tile;
+		u8 t_new = conversion_LUT[t_old];
+		if (t_new != t_old) {
+			b.tile = t_new;
+			rect.addInternalPoint(pos);
+		}
 	}
+}
 
 done:
 	if (!rect.isValid())

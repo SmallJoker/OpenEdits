@@ -31,7 +31,8 @@ protected:
 	static int l_world_select(lua_State *L);
 
 	static int l_world_set_block(lua_State *L);
-	int implWorldSetTile(PositionRange range, bid_t block_id, int tile) override;
+	int implWorldSetTile(PositionRange range,
+		const BlockProperties &props, int tile) override;
 
 
 	// -------- Player API

@@ -1,6 +1,7 @@
 #include "script.h"
 #include "script_utils.h"
 #include "scriptevent.h"
+#include "core/blockmanager.h"
 #include "core/packet.h"
 #include "core/player.h"
 #include "core/world.h"
@@ -487,13 +488,14 @@ int Script::l_world_set_tile(lua_State *L)
 	Script *script = get_script(L);
 
 	int block_id = luaL_checkinteger(L, 1);
-	int tile     = luaL_checkinteger(L, 2);
+	int tile     = luaL_checkinteger(L, 2); // may be negative for PROP_ADD
 
-	if (block_id < 0 || block_id > Block::ID_INVALID)
-		luaL_error(L, "block_id out of range");
+	const BlockProperties *props = script->getBlockMgr()->getProps(block_id);
+	if (!props)
+		luaL_error(L, "unknown block_id=%d", block_id);
 
 	PositionRange range;
 	script->getPositionRange(3, range);
 
-	return script->implWorldSetTile(range, block_id, tile);
+	return script->implWorldSetTile(range, *props, tile);
 }

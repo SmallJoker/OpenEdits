@@ -106,14 +106,15 @@ int ServerScript::l_world_set_block(lua_State *L)
 	return 0;
 }
 
-int ServerScript::implWorldSetTile(PositionRange range, bid_t block_id, int tile)
+int ServerScript::implWorldSetTile(PositionRange range,
+	const BlockProperties &props, int tile)
 {
 	lua_State *L = m_lua;
 	if (!m_world)
 		luaL_error(L, "no world");
 
 	// Note: There is no broadcast. Client-side updates must be performed by events.
-	bool modified = m_world->setBlockTiles(range, block_id, tile);
+	bool modified = m_world->setBlockTiles(true, range, props, tile);
 	lua_pushboolean(L, modified);
 	return 1;
 }
