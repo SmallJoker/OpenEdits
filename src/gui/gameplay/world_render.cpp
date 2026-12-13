@@ -16,6 +16,7 @@
 #include <ISceneManager.h>
 #include <IVideoDriver.h>
 #include <SViewFrustum.h>
+#include <math.h> // std::exp
 
 #if 1
 	#define SANITY_LOG(...) printf(__VA_ARGS__)
@@ -110,7 +111,7 @@ void SceneWorldRender::step(float dtime)
 			m_camera_pos.X = x;
 			m_camera_pos.Y = y;
 		} else {
-			float damp = 1.0f - std::expf(-dtime / 0.2f);
+			float damp = 1.0f - std::exp(-dtime / 0.2f);
 			float dx = x - m_camera_pos.X;
 			float dy = y - m_camera_pos.Y;
 			// Do not move the camera on subtle changes

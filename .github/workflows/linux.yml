@@ -23,6 +23,9 @@ on:
       - 'cmake/**.cmake'
       - 'CMakeLists.txt'
 
+env:
+  PROJ_NAME: "OpenEdits"
+
 jobs:
   ubuntu-24:
     if: true
@@ -41,11 +44,13 @@ jobs:
       - name: Install
         run: |
           cmake --install ./build
+          version=$(bash ./misc/workflow_build.sh get_version)
+          echo "BIN_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Upload binary
         uses: actions/upload-artifact@v7
         with:
-          name: ubuntu-x86_64
+          name: ${{ env.PROJ_NAME }}-${{ env.BIN_VERSION }}-Ubuntu-x86_64
           path: build/build
 
       - name: Unittest
@@ -79,11 +84,13 @@ jobs:
         run: |
           cmake --install ./build
           bash ./misc/workflow_build.sh install_runtime_mingw64
+          version=$(bash ./misc/workflow_build.sh get_version)
+          echo "BIN_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Upload binary
         uses: actions/upload-artifact@v7
         with:
-          name: windows-x86_64
+          name: ${{ env.PROJ_NAME }}-${{ env.BIN_VERSION }}-Windows-x86_64
           path: build/build
 
       - name: Unittest

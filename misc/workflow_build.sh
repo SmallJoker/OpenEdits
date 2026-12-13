@@ -2,10 +2,16 @@
 
 set -eu
 
+if [ -z "$PROJ_NAME" ]; then
+	echo "Error: Define 'PROJ_NAME' to run this script."
+	exit 1
+fi
+
+ACTION="$1"
 ROOT=$(dirname "$0")
 ROOT=$(realpath "$ROOT/../")
 IRRMT_DIR="$ROOT/irrlicht-mt"
-INSTALL_DIR="build/build/OpenEdits"
+INSTALL_DIR="$ROOT/build/build/${PROJ_NAME}"
 
 cd "$ROOT"
 
@@ -19,7 +25,15 @@ pacman_install()
 	pacman --noconfirm -S --needed --overwrite -- "$@"
 }
 
-case "$1" in
+get_binary_path()
+{
+	filepath="$INSTALL_DIR/${PROJ_NAME}.exe"
+	[ -f "$filepath" ] && echo -n "$filepath" && return
+	filepath="$INSTALL_DIR/${PROJ_NAME}"
+	[ -f "$filepath" ] && echo -n "$filepath" && return
+}
+
+case "$ACTION" in
 	# Windows
 	prep_windows)
 		PF="ucrt64/mingw-w64-ucrt-x86_64-"
@@ -37,8 +51,9 @@ case "$1" in
 		echo "MinGW compiler path: $mingw_bin_path"
 		mingw_bin_path=$(dirname "$mingw_bin_path")
 
+		binarypath=$(get_binary_path)
 		# TODO This is hacky. The IrrlichtMt target should at least expose its dependency paths.
-		libs=$(printf "%s\n%s" "$(ldd $INSTALL_DIR/OpenEdits.exe)" "$(ldd $INSTALL_DIR/IrrlichtMt.dll)")
+		libs=$(printf "%s\n%s" "$(ldd \"$binarypath\")" "$(ldd $INSTALL_DIR/IrrlichtMt.dll)")
 		while read -r line; do
 			# "\tmylib.dll => not found"
 			# "\tmylib.dll => /path/to/mylib.dll (0xaddress)"
@@ -52,8 +67,7 @@ case "$1" in
 		;;
 
 	test_windows)
-		cd "$INSTALL_DIR"
-		OE_DEBUG=+all ./OpenEdits.exe --unittest
+		OE_DEBUG=+all "$(get_binary_path)" --unittest
 		;;
 
 	# Ubuntu
@@ -78,13 +92,17 @@ case "$1" in
 		;;
 
 	test_linux)
-		cd "$INSTALL_DIR"
-		OE_DEBUG=+all ./OpenEdits --unittest
+		cd "$INSTALL_DIR" # Otherwise it cannot find Irrlicht... great.
+		OE_DEBUG=+all "$(get_binary_path)" --unittest
+		;;
+
+	# Universal
+	get_version)
+		version=$(grep -Eoa "v[0-9]+\.[0-9]+\.[0-9]+[^ ]*" "$(get_binary_path)")
+		echo -n "$version" # -> "vM.N.P-githash"
 		;;
 
 	*)
-		echo "Unknown platform"
+		echo "Unknown action: $ACTION"
 		;;
 esac
-
-# TODO: pack + upload
