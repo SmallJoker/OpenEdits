@@ -623,6 +623,7 @@ void Server::pkt_Join(peer_t peer_id, Packet &pkt)
 
 	// query database for existing world
 	auto world = getWorldNoLock(world_id);
+	const bool loaded_from_cache = world.get();
 	if (!world) {
 		world = std::make_shared<World>(m_bmgr, world_id);
 
@@ -780,7 +781,9 @@ void Server::pkt_Join(peer_t peer_id, Packet &pkt)
 	logger(LL_INFO, "Player %s joined world id=%s",
 		player->name.c_str(), world->getMeta().id.c_str()
 	);
-	m_script->onWorldData(world.get());
+
+	if (!loaded_from_cache)
+		m_script->onWorldData(world.get());
 }
 
 void Server::pkt_Leave(peer_t peer_id, Packet &pkt)

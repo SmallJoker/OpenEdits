@@ -51,9 +51,6 @@ for _, block_id in ipairs({ID_TIMED_GATE_1, ID_TIMED_GATE_2}) do
 	})
 end
 
-
-
-local is_swapped = false
 local tile_time = 0
 
 local old_on_step = env.on_step or (function() end)

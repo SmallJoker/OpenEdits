@@ -18,8 +18,23 @@ reg.blocks_doors = {
 	{ id = 28, tiles = tiles_gate },
 }
 
-local key_data = {}
+local key_data = {
+	--[[
+	[key_1] = {
+		ev_on  = <event ID>,
+		ev_off = <event ID>,
+		door_id = <block ID>,
+		gate_id = <block ID>,
+		cooldowns = {
+			["world_id"] = cooldown_time
+			...
+		}
+	},
+	...
+	]]
+}
 local last_time = 0
+local client_only_is_active = {} -- key: key id, value: active?
 
 local function event_set_key(key_id, event_id)
 	local kdata = key_data[key_id]
@@ -49,6 +64,7 @@ local function event_set_key(key_id, event_id)
 	local tile = is_on and 1 or 0
 	world.set_tile(kdata.door_id, tile, world.PRT_ENTIRE_WORLD)
 	world.set_tile(kdata.gate_id, tile, world.PRT_ENTIRE_WORLD)
+	client_only_is_active[key_id] = is_on
 end
 
 -- Delayed turn off event
@@ -75,6 +91,23 @@ if env.server then
 	end
 end
 
+
+local old_event = env.on_player_event
+env.on_player_event = function(event, arg)
+	old_event(event, arg)
+
+	if env.server and event == "join" then
+		-- Send event to newly joined players
+		for key_id, kdata in pairs(key_data) do
+			for world_id, _ in pairs(kdata.cooldowns) do
+				world.select(world_id)
+				env.send_event(kdata.ev_on)
+			end
+		end
+	end
+end
+
+
 local function make_key_block(key_id, door_id, gate_id)
 	key_data[key_id] = {
 		door_id = door_id,
@@ -99,8 +132,11 @@ local function make_key_block(key_id, door_id, gate_id)
 		id = key_id,
 		tiles = { { type = env.DRAW_TYPE_DECORATION, alpha = true } },
 		on_intersect_once = function(_)
-			--print("send event", EV_KEY_ON)
-			-- TODO: Predict the tile change to improve EE minigames compatibility.
+			if env.API_VERSION >= 11 and not env.server then
+				if not client_only_is_active[key_id] then
+					env.predict_event(kdata.ev_on)
+				end
+			end
 			env.send_event(kdata.ev_on)
 		end
 	}
