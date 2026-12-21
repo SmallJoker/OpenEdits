@@ -1,7 +1,9 @@
 #include "clientscript.h"
 #include "client.h" // for clearTileCacheFor
 #include "tilecache.h"
+#include "core/player.h"
 #include "core/script/playerref.h"
+#include "core/script/scriptevent.h"
 #include "core/script/script_utils.h"
 #include "core/blockmanager.h"
 #include "core/profiler.h"
@@ -70,6 +72,28 @@ int ClientScript::l_world_update_tiles(lua_State *L)
 	}
 	MESSY_CPP_EXCEPTIONS_END
 	return 0;
+}
+
+void ClientScript::implPredictEvent(const ScriptEvent &se)
+{
+	const bool is_player_specific = se.first & SEF_HAVE_ACTOR;
+	Player *player = is_player_specific ? getCurrentPlayer() : m_my_player;
+	if (!player)
+		throw std::runtime_error("no player");
+
+	logger(LL_DEBUG, "%s: event_id=%d, actor=%d", __func__, se.first, se.second.peer_id);
+
+	player->script_event_predictions.emplace_back(
+		se, true // ScriptEventPrediction
+	);
+
+	try {
+		invoked_by_server = true;
+		getSEMgr()->runLuaEventCallback(se);
+	} catch (...) {
+		invoked_by_server = false;
+		throw;
+	}
 }
 
 int ClientScript::implWorldSetTile(PositionRange range,

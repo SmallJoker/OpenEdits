@@ -191,7 +191,10 @@ int PlayerRef::send_event(lua_State *L)
 		return 0;
 
 	Script *script = player->getScript();
-	script->implSendEvent({ .player = player }, true);
+	script->implSendEvent({
+		.is_player = true,
+		.player = player
+	});
 	return 0;
 	MESSY_CPP_EXCEPTIONS_END
 }

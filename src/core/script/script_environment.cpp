@@ -63,35 +63,14 @@ void Script::getPositionRange(int idx, PositionRange &range)
 	}
 }
 
-void Script::implSendEvent(EventDest edst, bool is_player)
+void Script::readScriptEvent(EventDest &dst, ScriptEvent &se, int idx) const
 {
-	Player *to_player = nullptr;
-	World *to_world = nullptr;
-	if (is_player) {
-		to_player = edst.player;
-		ASSERT_FORCED(to_player, "no player");
-	} else {
-		to_world = edst.world;
-		ASSERT_FORCED(to_world, "no world");
-	}
+	se = m_emgr->readEventFromLua(idx);
+	const bool is_player_specific = se.first & SEF_HAVE_ACTOR;
 
-	logger(LL_DEBUG, "%s(%d)", __func__, (int)is_player);
-
-	const bool IS_CLIENT = (m_scripttype == Script::ST_CLIENT);
-	if (IS_CLIENT) {
-		if (is_player)
-			throw std::runtime_error("for server only");
-
-		// Client: for simplicity, add everything to my Player
-		// Server: split between Player and World. Alternatively, implement "broadcast".
-		to_player = getMyPlayer();
-	}
-
-	ScriptEvent ev = m_emgr->readEventFromLua(is_player ? 2 : 1);
-	const bool is_player_specific = ev.first & SEF_HAVE_ACTOR;
-
-	// Allow
-	if (is_player && !is_player_specific)
+	// Treat `env.send_event(...)` the same as `env.player:send_event(...)`,
+	// reject the opposite.
+	if (dst.is_player && !is_player_specific)
 		throw std::runtime_error("wrong send_event used");
 
 	if (is_player_specific) {
@@ -100,22 +79,53 @@ void Script::implSendEvent(EventDest edst, bool is_player)
 		if (!origin)
 			throw std::runtime_error("missing origin player");
 
-		ev.second.peer_id = origin->peer_id;
+		se.second.peer_id = origin->peer_id;
 	}
+}
 
-	std::unique_ptr<ScriptEventMap> *dst = nullptr;
-	if (to_player) {
-		// Client: only allow sending events to the current player
-		dst = &to_player->script_events_to_send;
+void Script::implSendEvent(EventDest dst)
+{
+	Player *to_player = nullptr;
+	World *to_world = nullptr;
+	if (dst.is_player) {
+		to_player = dst.player;
+		ASSERT_FORCED(to_player, "no player");
 	} else {
-		dst = &to_world->getMeta().script_events_to_send;
+		to_world = dst.world;
+		ASSERT_FORCED(to_world, "no world");
 	}
 
-	if (!dst->get())
-		dst->reset(new ScriptEventMap());
+	logger(LL_DEBUG, "%s(%d)", __func__, (int)dst.is_player);
+
+	const bool IS_CLIENT = (m_scripttype == Script::ST_CLIENT);
+	if (IS_CLIENT) {
+		// The client shall use `env.send_event`.
+		if (dst.is_player)
+			throw std::runtime_error("for server only");
+	}
+
+	ScriptEvent se;
+	readScriptEvent(dst, se, dst.is_player ? 2 : 1);
+
+	if (IS_CLIENT) {
+		// Use my outgoing queue, don't use WorldMeta.
+		to_player = getMyPlayer();
+	}
+
+	std::unique_ptr<ScriptEventMap> *dst_map = nullptr;
+	if (to_player) {
+		// Single target
+		dst_map = &to_player->script_events_to_send;
+	} else {
+		// Stuff to broadcast
+		dst_map = &to_world->getMeta().script_events_to_send;
+	}
+
+	if (!dst_map->get())
+		dst_map->reset(new ScriptEventMap());
 
 	// overwrite if exists
-	(*dst)->insert_or_assign(ev.first, std::move(ev.second));
+	(*dst_map)->insert_or_assign(se.first, std::move(se.second));
 }
 
 int Script::readBlockParams(lua_State *L, int idx, BlockParams &params)
@@ -231,7 +241,31 @@ int Script::l_send_event(lua_State *L)
 	MESSY_CPP_EXCEPTIONS_START
 	Script *script = get_script(L);
 
-	script->implSendEvent({ .world = script->m_world }, false);
+	script->implSendEvent({
+		.is_player = false,
+		.world = script->m_world
+	});
+	return 0;
+	MESSY_CPP_EXCEPTIONS_END
+}
+
+int Script::l_predict_event(lua_State *L)
+{
+	// World-wide events
+	Script *script = get_script(L);
+
+	if (script->getScriptType() == ST_SERVER)
+		return l_send_event(L);
+
+	MESSY_CPP_EXCEPTIONS_START
+	EventDest dst {
+		.is_player = false,
+		.world = script->m_world
+	};
+
+	ScriptEvent se;
+	script->readScriptEvent(dst, se, 1);
+	script->implPredictEvent(se);
 	return 0;
 	MESSY_CPP_EXCEPTIONS_END
 }
@@ -285,6 +319,18 @@ void Script::onWorldData(World *world)
 		return;
 
 	lua_settop(m_lua, 0);
+}
+
+int Script::l_world_get_id(lua_State *L)
+{
+	Script *script = get_script(L);
+	const World *world = script->m_world;
+	if (world) {
+		lua_pushstring(L, world->getMeta().id.c_str());
+	} else {
+		lua_pushnil(L);
+	}
+	return 1;
 }
 
 int Script::l_world_get_size(lua_State *L)

@@ -329,6 +329,7 @@ void Client::pkt_WorldData(Packet &pkt)
 
 void Client::pkt_Join(Packet &pkt)
 {
+	ASSERT_FORCED(m_script, "missing script");
 	SimpleLock lock(m_players_lock);
 
 	const peer_t peer_id = pkt.read<peer_t>();
@@ -339,7 +340,8 @@ void Client::pkt_Join(Packet &pkt)
 		player = new LocalPlayer(peer_id);
 		m_players.emplace(peer_id, player);
 	}
-	player->setWorld(getWorld());
+	auto world = getWorld();
+	player->setWorld(world);
 	player->setScript(m_script);
 
 	player->name = pkt.readStr16();
@@ -347,15 +349,15 @@ void Client::pkt_Join(Packet &pkt)
 	player->smiley.id = pkt.read<u8>();
 	player->readPhysics(pkt);
 
-	if (m_script) {
-		m_script->onPlayerEvent("join", player);
-	}
+	m_script->onPlayerEvent("join", player);
 
 	if (peer_id == m_my_peer_id) {
 		m_state = ClientState::WorldPlay;
 
 		GameEvent e(GameEvent::C2G_JOIN);
 		sendNewEvent(e);
+
+		m_script->onWorldData(world.get());
 
 		// Force update all
 		m_tile_cache_mgr.removed_caches_counter = -1;
@@ -549,6 +551,21 @@ void Client::pkt_PlaceBlock(Packet &pkt)
 	}
 }
 
+static int remove_event_prediction(Player *player, const ScriptEvent &se)
+{
+	int removed = 0;
+	auto &preds = player->script_event_predictions;
+	for (auto it = preds.begin(); it != preds.end();) {
+		if (it->se == se) {
+			it = preds.erase(it);
+			removed++;
+			continue;
+		}
+		++it;
+	}
+	return removed;
+}
+
 void Client::pkt_ScriptEvent(Packet &pkt)
 {
 	if (!m_script || m_rl_scriptevents.isActive())
@@ -556,7 +573,8 @@ void Client::pkt_ScriptEvent(Packet &pkt)
 	if (pkt.data_version < 9)
 		return; // incompatible
 
-	auto world = getMyPlayer()->getWorld();
+	auto my_player = getMyPlayer();
+	auto world = my_player->getWorld();
 	SimpleLock world_lock(world->mutex);
 
 	// TODO: Use a script lock because this runs in a separate thread.
@@ -571,13 +589,27 @@ void Client::pkt_ScriptEvent(Packet &pkt)
 			if (m_rl_scriptevents.add(1))
 				break; // discard. rate limit reached.
 
+			logger(LL_DEBUG, "Got event_id=%d, my_peer_id=%d, actor=%d",
+				se.first, m_my_peer_id, se.second.peer_id
+			);
+
 			if (se.first & SEF_HAVE_ACTOR) {
 				Player *p = getPlayerNoLock(se.second.peer_id);
 				if (!p)
 					continue;
 
+				if (remove_event_prediction(p, se) > 0) {
+					// Prediction success (player-specific)
+					continue;
+				}
+
 				m_script->setPlayer(p);
 			} else {
+				if (remove_event_prediction(my_player.ptr(), se) > 0) {
+					// Prediction success (world-wide)
+					continue;
+				}
+
 				m_script->setWorld(world.get());
 			}
 

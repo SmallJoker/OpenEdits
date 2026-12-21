@@ -12,11 +12,11 @@ Main entry point: `main.lua`
 
 ### Compatibility
 
- * `API_VERSION` (integer)
+ * `env.API_VERSION` (integer)
     * To be increased for each API change.
     * v1.6.0: 7
     * v1.7.0: 9
- * `SERVER_API_VERSION` (nil/integer)
+ * `env.SERVER_API_VERSION` (nil/integer)
     * Client only. API version of the server.
 
 ### Helper functions
@@ -38,10 +38,12 @@ Namespace: `env.world`. Associated to the world of the currently
 active player of the callback.
 
  * `get_id()` -> string
-    * Server only
+    * API_VERSION < 11: Server only
+    * Returns `nil` if no world is selected.
  * `select(id)` -> boolean
     * Server only. Returns `true` on success.
  * `get_size()` -> `width, height`
+    * (API_VERSION >= 11)
  * `get_block(x, y)` -> `fg, tile, bg`
     * `x, y` (optional): if set to `nil`, the current player position is used.
  * `get_blocks_in_range(options, block_ids, PositionRange ...)`
@@ -95,6 +97,7 @@ Environment-related callbacks in `env`:
     * Called after new world data has been loaded.
     * Client: called before assigning the tiles (`get_visuals`) but not on join.
     * `env.player` is unassigned.
+    * API_VERSION < 11: Was not called on first join (client and server)
 
 
 #### Script events
@@ -110,10 +113,14 @@ Environment-related callbacks in `env`:
     * `...`: event data
         * Must match the pattern specified by `env.register_event`.
         * Example: `8, 5, 42, "test value"`
-* `env.event_handlers[event_id] = function(...)`
+ * `env.event_handlers[event_id] = function(...)`
     * Counterpart for `env.send_event`, run on the other peer
     * `...`: flat value list but without types
     * Return value: (none)
+ * `env.predict_event(event_id, ...)`
+    * Client: Performs a local prediction of an event, as if it were received from
+      the server. Failed predictions will at least log an error (subject to change).
+    * Server: Calls to `env.send_event`.
 
 
 ### Player API (PlayerRef)

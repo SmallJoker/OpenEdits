@@ -32,14 +32,29 @@ Peer:
 enum ScriptEventFlags : event_id_t {
 	// Attaches the `peer_id` to the event information
 	SEF_HAVE_ACTOR = 0x8000,
-	// world: normal event
-	// player: with peer-id
 	//SEF_IS_ATTRIBUTE = 0x4000,
 };
 
+/// The destination of the event is determined by its storage location:
+///   WorldMeta : Broadcast to all players (Server only)
+///   Player    : Send to a specific player, or to the server.
 struct ScriptEventData {
-	peer_t peer_id; // unused for attributes
+	peer_t peer_id = 0; ///< Actor. Player who caused the event (optional)
 	std::vector<BlockParams> data;
+
+	bool operator==(const ScriptEventData &other) const
+	{
+		return peer_id == other.peer_id && data == other.data;
+	}
+};
+
+struct ScriptEventPrediction {
+	ScriptEventPrediction(const ScriptEvent &se, bool by_client) :
+		se(se), created_by_client(by_client) {}
+
+	ScriptEvent se;
+	bool created_by_client; ///< false = Created by Server
+	float age = 0.0f;
 };
 
 class ScriptEventManager {

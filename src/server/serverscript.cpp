@@ -36,7 +36,6 @@ void ServerScript::initSpecifics()
 	}
 	{
 		lua_getfield(L, -1, "world");
-		field_set_function(L, "get_id", ServerScript::l_world_get_id);
 		field_set_function(L, "select", ServerScript::l_world_select);
 		field_set_function(L, "set_block", ServerScript::l_world_set_block);
 		lua_pop(L, 1); // world
@@ -55,18 +54,6 @@ void ServerScript::onScriptsLoaded()
 }
 
 // -------- World / events
-
-int ServerScript::l_world_get_id(lua_State *L)
-{
-	ServerScript *script = (ServerScript *)get_script(L);
-	const World *world = script->m_world;
-	if (world) {
-		lua_pushstring(L, world->getMeta().id.c_str());
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
 
 int ServerScript::l_world_select(lua_State *L)
 {

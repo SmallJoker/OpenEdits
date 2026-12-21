@@ -36,6 +36,7 @@ void Player::setWorld(RefCnt<World> world)
 
 	{
 		script_events_to_send.reset();
+		script_event_predictions.clear();
 	}
 
 	m_world = world;

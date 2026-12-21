@@ -27,10 +27,13 @@ public:
 
 	// -------- World / events
 protected:
-	static int l_world_get_id(lua_State *L);
 	static int l_world_select(lua_State *L);
 
 	static int l_world_set_block(lua_State *L);
+
+	/// No-op. Wait for the real event.
+	void implPredictEvent(const ScriptEvent &se) override {};
+
 	int implWorldSetTile(PositionRange range,
 		const BlockProperties &props, int tile) override;
 

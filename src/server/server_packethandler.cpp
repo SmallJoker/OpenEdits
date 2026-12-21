@@ -563,6 +563,8 @@ void Server::pkt_GetLobby(peer_t peer_id, Packet &)
 
 void Server::pkt_Join(peer_t peer_id, Packet &pkt)
 {
+	ASSERT_FORCED(m_script, "missing script");
+
 	RemotePlayer *player = getPlayerNoLock(peer_id);
 	std::string world_id(pkt.readStr16());
 	world_id = strtrim(world_id);
@@ -697,8 +699,7 @@ void Server::pkt_Join(peer_t peer_id, Packet &pkt)
 		// Update player information
 		player->setWorld(world);
 
-		if (m_script)
-			m_script->onPlayerEvent("prejoin", player);
+		m_script->onPlayerEvent("prejoin", player);
 	}
 
 	// Notify about new player
@@ -774,12 +775,12 @@ void Server::pkt_Join(peer_t peer_id, Packet &pkt)
 	}
 
 	player->state = RemotePlayerState::WorldPlay;
-	if (m_script)
-		m_script->onPlayerEvent("join", player);
+	m_script->onPlayerEvent("join", player);
 
 	logger(LL_INFO, "Player %s joined world id=%s",
 		player->name.c_str(), world->getMeta().id.c_str()
 	);
+	m_script->onWorldData(world.get());
 }
 
 void Server::pkt_Leave(peer_t peer_id, Packet &pkt)

@@ -13,7 +13,7 @@ Logger script_logger("Script", LL_WARN);
 static Logger &logger = script_logger;
 
 
-const int Script::SCRIPT_API_VERSION = 10;
+const int Script::SCRIPT_API_VERSION = 11;
 
 /*
 	Sandbox theory: http://lua-users.org/wiki/SandBoxes
@@ -216,6 +216,7 @@ bool Script::init()
 
 		lua_newtable(L);
 		{
+			FIELD_SET_FUNC(world_, get_id);
 			FIELD_SET_FUNC(world_, get_block);
 			FIELD_SET_FUNC(world_, get_blocks_in_range);
 			FIELD_SET_FUNC(world_, get_params);
@@ -226,6 +227,7 @@ bool Script::init()
 		lua_setfield(L, -2, "world");
 		FIELD_SET_FUNC(/**/, register_event);
 		FIELD_SET_FUNC(/**/, send_event);
+		FIELD_SET_FUNC(/**/, predict_event);
 	}
 	lua_setglobal(L, "env");
 

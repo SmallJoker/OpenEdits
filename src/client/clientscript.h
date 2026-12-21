@@ -29,6 +29,8 @@ protected:
 	static int l_is_me(lua_State *L);
 	static int l_world_update_tiles(lua_State *L);
 
+	void implPredictEvent(const ScriptEvent &se) override;
+
 	int implWorldSetTile(PositionRange range,
 		const BlockProperties &props, int tile) override;
 

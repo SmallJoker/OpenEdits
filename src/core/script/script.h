@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/operators.h" // PositionRange
+#include "core/script/scriptevent_fwd.h"
 #include "core/types.h" // bid_t
 #include <vector2d.h>
 #include <string>
@@ -119,14 +120,21 @@ protected:
 	void getPositionRange(int idx, PositionRange &range);
 
 public:
-	union EventDest {
-		Player *player;
-		World *world;
+	struct EventDest {
+		bool is_player;
+		union {
+			Player *player;
+			World *world;
+		};
 	};
 
-	/// `is_player == false`: provide `edst.world`. args start at #1.
-	/// `is_player == true`: provide `edst.player`. args start at #2.
-	void implSendEvent(EventDest edst, bool is_player);
+	/// Reads a `ScriptEvent` from Lua at `idx`.
+	void readScriptEvent(EventDest &dst, ScriptEvent &se, int idx) const;
+
+	/// `is_player == false`: args start at #1.
+	/// `is_player == true`:  args start at #2.
+	void implSendEvent(EventDest dst);
+	virtual void implPredictEvent(const ScriptEvent &se) = 0;
 
 	/// returns how many values were read
 	static int readBlockParams(lua_State *L, int idx, BlockParams &params);
@@ -134,6 +142,7 @@ public:
 	static int writeBlockParams(lua_State *L, const BlockParams &params);
 
 protected:
+	/// Returns the count of Lua return values
 	virtual int implWorldSetTile(PositionRange range,
 		const BlockProperties &props, int tile) = 0;
 
@@ -141,6 +150,7 @@ protected:
 protected:
 	static int l_register_event(lua_State *L);
 	static int l_send_event(lua_State *L);
+	static int l_predict_event(lua_State *L);
 
 public:
 	/// Player-placed blocks. Does not include world load, clear or equivalent.
@@ -148,6 +158,7 @@ public:
 	/// World load, clear
 	void onWorldData(World *world);
 protected:
+	static int l_world_get_id(lua_State *L);
 	static int l_world_get_size(lua_State *L);
 	static int l_world_get_block(lua_State *L);
 	static int l_world_get_blocks_in_range(lua_State *L);

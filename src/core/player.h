@@ -91,7 +91,10 @@ public:
 	Script *getScript() const { return m_script; }
 	ScriptEventManager *getSEMgr() const;
 
+	/// Outgoing (send) queue. Separately used by client and server.
 	std::unique_ptr<ScriptEventMap> script_events_to_send;
+	/// [Client] Predicted events made by this Player. To be confirmed by the server.
+	std::vector<ScriptEventPrediction> script_event_predictions;
 
 	void setGodMode(bool value);
 	bool godmode = false;

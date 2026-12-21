@@ -523,8 +523,28 @@ void Client::stepPhysics(float dtime)
 
 	SimpleLock lock(m_players_lock);
 
+	// This must be larger than the server step.
+	const float prediction_expiry = std::max(2.0f, 4.0f * m_con->getPeerRTT(0));
+
 	FOR_PLAYERS(, player, m_players) {
 		player->step(dtime);
+
+		// Handle events yet not confirmed by Client::pkt_ScriptEvent
+		auto &preds = player->script_event_predictions;
+		for (auto it = preds.begin(); it != preds.end();) {
+			it->age += dtime;
+			if (it->age < prediction_expiry) {
+				++it;
+				continue;
+			}
+			logger(LL_ERROR, "Event prediction timed out: "
+				"event_id=%d, by_player=%s, after=%.1f s. Out of sync with server!",
+				it->se.first,
+				player->name.c_str(),
+				it->age
+			);
+			it = preds.erase(it);
+		}
 	}
 
 	auto player = getPlayerNoLock(m_my_peer_id);
