@@ -267,7 +267,7 @@ env.change_block(103, {
 		end,
 		from_block = function(values, coins)
 			print("from_block", coins)
-			values[k] = coins
+			values["coins"] = coins
 		end,
 		on_place = function(values, x, y)
 			print("on_place", x, y)

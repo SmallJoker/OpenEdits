@@ -1,14 +1,14 @@
 local world = env.world
 
-local function set_tile_to_1(bx, by)
+local function set_tile_visited(bx, by)
 	if not env.is_me() then
 		return
 	end
 	local fg, tile, _ = world.get_block(bx, by)
-	if tile > 0 then
+	if tile >= 2 then
 		return
 	end
-	world.set_tile(fg, 1, world.PRT_ONE_BLOCK, bx, by)
+	world.set_tile(fg, 2, world.PRT_ONE_BLOCK, bx, by)
 end
 
 local old_event = env.on_player_event
@@ -25,6 +25,7 @@ env.on_player_event = function(event, arg)
 	end
 end
 
+-- Use correct visuals on place (while in god mode)
 local function get_visuals_godmode(tile)
 	if reg.get_pwdata(reg.my_player_id).godmode then
 		return math.max(1, tile)
@@ -38,9 +39,10 @@ local blocks_hidden = {
 		minimap_color = 0x00000001,
 		tiles = {
 			{ type = env.DRAW_TYPE_SOLID, override = { id = 0, tile = 0 } },
-			{ type = env.DRAW_TYPE_SOLID }
+			{ type = env.DRAW_TYPE_SOLID },
+			{ type = env.DRAW_TYPE_SOLID, index = 1 }
 		},
-		on_collide = set_tile_to_1,
+		on_collide = set_tile_visited,
 		get_visuals = get_visuals_godmode,
 	},
 	{
@@ -55,9 +57,10 @@ local blocks_hidden = {
 		minimap_color = 0xFF000000,
 		tiles = {
 			{ type = env.DRAW_TYPE_ACTION, override = { id = 44, tile = 0} },
-			{ type = env.DRAW_TYPE_ACTION }
+			{ type = env.DRAW_TYPE_ACTION },
+			{ type = env.DRAW_TYPE_ACTION, index = 4 }
 		},
-		on_collide = set_tile_to_1,
+		on_collide = set_tile_visited,
 		get_visuals = get_visuals_godmode,
 	},
 }

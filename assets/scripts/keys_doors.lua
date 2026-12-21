@@ -100,6 +100,7 @@ local function make_key_block(key_id, door_id, gate_id)
 		tiles = { { type = env.DRAW_TYPE_DECORATION, alpha = true } },
 		on_intersect_once = function(_)
 			--print("send event", EV_KEY_ON)
+			-- TODO: Predict the tile change to improve EE minigames compatibility.
 			env.send_event(kdata.ev_on)
 		end
 	}
