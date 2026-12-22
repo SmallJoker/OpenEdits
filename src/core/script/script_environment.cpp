@@ -73,7 +73,7 @@ void Script::readScriptEvent(EventDest &dst, ScriptEvent &se, int idx) const
 	if (dst.is_player && !is_player_specific)
 		throw std::runtime_error("wrong send_event used");
 
-	if (is_player_specific) {
+	if (is_player_specific && se.second.peer_id == 0) {
 		// Add current player as actor
 		const Player *origin = getCurrentPlayer();
 		if (!origin)

@@ -69,21 +69,42 @@ EV_COINS = env.register_event(ID_COIN + env.SEF_HAVE_ACTOR, 0, env.PARAMS_TYPE_U
 	end
 )
 
--- TODO: send EV_COINS to newly joined players
-
-reg.register_on_block_place({
-	check_prev = true,
-	fg = ID_COIN,
-	action = function(x, y, old_tile)
-		local pd = reg.get_pwdata(reg.my_player_id)
-		if old_tile > 0 then
-			pd.coins = math.max(pd.coins - 1, 0)
-			env.world.update_tiles({ID_COINDOOR, ID_COINGATE})
+-- Send EV_COINS to newly joined players
+if env.server and env.API_VERSION >= 11 then
+	local old_event = env.on_player_event
+	env.on_player_event = function(event, arg)
+		old_event(event, arg)
+		if event ~= "join" then
+			return
 		end
 
-		hud_dirty = true
+		for _, p in ipairs(world.get_players()) do
+			local coins = get_pwdata(p).coins
+			if coins > 0 then
+				env.player:send_event(EV_COINS, p, coins)
+			end
+		end
 	end
-})
+end
+
+if not env.server then
+	-- Update coin count when collected coins are removed.
+	reg.register_on_block_place({
+		check_prev = true,
+		fg = ID_COIN,
+		action = function(x, y, old_tile)
+			local pd = reg.get_pwdata(reg.my_player_id)
+			if old_tile > 0 then
+				pd.coins = math.max(pd.coins - 1, 0)
+				env.world.update_tiles({ID_COINDOOR, ID_COINGATE})
+				-- Keep the server up-to-date
+				env.send_event(EV_COINS, pd.coins)
+			end
+
+			hud_dirty = true
+		end
+	})
+end
 
 local old_on_step = env.on_step
 env.on_step = function(dtime)
@@ -151,7 +172,10 @@ local blocks_coins = {
 	{
 		id = 100,
 		tiles = {
-			{ alpha = true, animation_count = 2, animation_delay = 1.2, shader = "coin_highlight" },
+			{
+				alpha = true, shader = "coin_highlight",
+				animation_count = 2, animation_delay = 1.2
+			},
 			{ alpha = true }
 		},
 		on_intersect_once = function(tile)

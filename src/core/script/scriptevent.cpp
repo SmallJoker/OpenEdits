@@ -1,7 +1,10 @@
 #include "scriptevent.h"
+
+#include "playerref.h"
 #include "script.h"
 #include "core/logger.h"
 #include "core/packet.h"
+#include "core/player.h" // peer_id
 
 extern "C" {
 	#include <lauxlib.h>
@@ -41,25 +44,35 @@ void ScriptEventManager::onScriptsLoaded()
 	lua_pop(L, 1); // env
 }
 
-ScriptEvent ScriptEventManager::readEventFromLua(int start_idx) const
+ScriptEvent ScriptEventManager::readEventFromLua(int idx) const
 {
 	lua_State *L = m_script->getState();
 
-	const u16 event_id = luaL_checkinteger(L, start_idx);
+	const int start_idx = idx;
+	const u16 event_id = luaL_checkinteger(L, idx++);
 
 	ScriptEvent se;
 	prepare(event_id, se);
 
+	// Mandatory argument if the event is associated to a player.
+	if ((se.first & SEF_HAVE_ACTOR) && lua_isuserdata(L, idx)) {
+		auto player = PlayerRef::toPlayerRef(L, idx++)->ptr();
+		if (!player)
+			throw std::runtime_error("player expected");
+
+		se.second.peer_id = player->peer_id;
+	}
+
 	auto it = se.second.data.begin();
 	const int stack_max = lua_gettop(L);
 	// read linearly from function arguments
-	for (int idx = start_idx; idx < stack_max; (void)idx /*nop*/, ++it) {
+	for (; idx <= stack_max; ++it) {
 		if (it == se.second.data.end())
 			goto error;
 
 		logger(LL_DEBUG, "%s: idx=%d, top_t=%d, want_t=%d",
-			__func__, idx + 1, lua_type(L, idx + 1), (int)it->getType());
-		idx += Script::readBlockParams(L, idx + 1, *it);
+			__func__, idx, lua_type(L, idx), (int)it->getType());
+		idx += Script::readBlockParams(L, idx, *it);
 	}
 
 	if (it != se.second.data.end()) {

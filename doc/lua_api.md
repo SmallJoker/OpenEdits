@@ -110,8 +110,12 @@ Environment-related callbacks in `env`:
     * `...`: pattern of the event data (count >= 0)
         * Each index must be of `env.PARAMS_TYPE_*`
         * Example: `env.PARAMS_TYPE_U8U8U8, env.PARAMS_TYPE_STR16`
- * `env.send_event(event_id, ...)`
+ * `env.send_event(event_id, [actor,] ...)`
     * `event_id` (integer)
+    * `actor` (optional, PlayerRef)
+        * Requires API_VERSION >= 11.
+        * May be provided if the event is defined with `env.SEF_HAVE_ACTOR`.
+        * If not provided, the current player is used.
     * `...`: event data
         * Must match the pattern specified by `env.register_event`.
         * Example: `8, 5, 42, "test value"`
@@ -139,7 +143,7 @@ A `userdata` object.
  * `:get_flags()` -> integer
     * Returns the player flags (permissions, restrictions)
     * Values: see `PlayerFlagsEnum`
- * `:send_event()`
+ * `:send_event(...)`
     * See `env.send_event`. For servers only.
  * `:next_prn()` -> integer
     * Gets the next pseudo-random number
