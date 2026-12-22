@@ -84,3 +84,8 @@ env.register_event = function(event_id, ...)
 	values[#values] = nil
 	return assert(old_register(event_id, unpack(values)), "fail")
 end
+
+-- Compatibility
+if env.API_VERSION < 11 then
+	env.predict_event = function() end
+end

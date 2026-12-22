@@ -169,12 +169,12 @@ env.register_pack({
 reg.change_blocks(reg.blocks_keys)
 
 env.include("coins.lua")
--- TODO: Switches
 env.include("teleporter.lua")
 env.include("hidden.lua")
 env.include("music.lua")
 env.include("owner.lua")
 env.include("spike.lua")
+env.include("switches.lua")
 env.include("timed_gates.lua")
 --env.include("dev_blocks.lua")
 

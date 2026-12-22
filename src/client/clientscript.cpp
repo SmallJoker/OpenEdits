@@ -74,14 +74,25 @@ int ClientScript::l_world_update_tiles(lua_State *L)
 	return 0;
 }
 
-void ClientScript::implPredictEvent(const ScriptEvent &se)
+bool ClientScript::implPredictEvent(const ScriptEvent &se)
 {
 	const bool is_player_specific = se.first & SEF_HAVE_ACTOR;
 	Player *player = is_player_specific ? getCurrentPlayer() : m_my_player;
 	if (!player)
 		throw std::runtime_error("no player");
 
-	logger(LL_DEBUG, "%s: event_id=%d, actor=%d", __func__, se.first, se.second.peer_id);
+	bool do_predict = true;
+	for (const auto &pred : player->script_event_predictions) {
+		if (pred.se.first == se.first) {
+			do_predict = false;
+			break;
+		}
+	}
+	logger(LL_DEBUG, "%s: event_id=%d, actor=%d, run?=%d",
+		__func__, se.first, se.second.peer_id, (int)do_predict
+	);
+	if (!do_predict)
+		return false;
 
 	player->script_event_predictions.emplace_back(
 		se, true // ScriptEventPrediction
@@ -94,6 +105,7 @@ void ClientScript::implPredictEvent(const ScriptEvent &se)
 		invoked_by_server = false;
 		throw;
 	}
+	return true;
 }
 
 int ClientScript::implWorldSetTile(PositionRange range,

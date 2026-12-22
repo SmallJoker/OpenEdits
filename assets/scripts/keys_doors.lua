@@ -132,10 +132,8 @@ local function make_key_block(key_id, door_id, gate_id)
 		id = key_id,
 		tiles = { { type = env.DRAW_TYPE_DECORATION, alpha = true } },
 		on_intersect_once = function(_)
-			if env.API_VERSION >= 11 and not env.server then
-				if not client_only_is_active[key_id] then
-					env.predict_event(kdata.ev_on)
-				end
+			if not client_only_is_active[key_id] then
+				env.predict_event(kdata.ev_on)
 			end
 			env.send_event(kdata.ev_on)
 		end

@@ -134,7 +134,8 @@ public:
 	/// `is_player == false`: args start at #1.
 	/// `is_player == true`:  args start at #2.
 	void implSendEvent(EventDest dst);
-	virtual void implPredictEvent(const ScriptEvent &se) = 0;
+	/// Returns `true` on success
+	virtual bool implPredictEvent(const ScriptEvent &se) = 0;
 
 	/// returns how many values were read
 	static int readBlockParams(lua_State *L, int idx, BlockParams &params);

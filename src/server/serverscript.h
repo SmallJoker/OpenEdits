@@ -32,7 +32,7 @@ protected:
 	static int l_world_set_block(lua_State *L);
 
 	/// No-op. Wait for the real event.
-	void implPredictEvent(const ScriptEvent &se) override {};
+	bool implPredictEvent(const ScriptEvent &se) override { return true; };
 
 	int implWorldSetTile(PositionRange range,
 		const BlockProperties &props, int tile) override;

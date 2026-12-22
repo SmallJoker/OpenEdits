@@ -16,6 +16,8 @@ Main entry point: `main.lua`
     * To be increased for each API change.
     * v1.6.0: 7
     * v1.7.0: 9
+    * v1.8.0: 10
+    * v1.9.0: 11
  * `env.SERVER_API_VERSION` (nil/integer)
     * Client only. API version of the server.
 
@@ -117,10 +119,12 @@ Environment-related callbacks in `env`:
     * Counterpart for `env.send_event`, run on the other peer
     * `...`: flat value list but without types
     * Return value: (none)
- * `env.predict_event(event_id, ...)`
-    * Client: Performs a local prediction of an event, as if it were received from
-      the server. Failed predictions will at least log an error (subject to change).
-    * Server: Calls to `env.send_event`.
+ * `env.predict_event(event_id, ...)` -> boolean
+    * Client: Performs one local prediction of the given event ID, as if
+      the event was received from the server.
+      Failed predictions will at least log an error (subject to change).
+        * Returns `true` on success, `false` otherwise.
+    * Server: No-op. Returns `true`.
 
 
 ### Player API (PlayerRef)

@@ -20,7 +20,7 @@ local set_all_tiles = function(tile)
 		end
 	end
 	if not modified then
-		worlds_with_timed_gates[world:get_id()] = false
+		worlds_with_timed_gates[world.get_id()] = nil
 	end
 end
 
@@ -65,12 +65,13 @@ env.on_step = function(abstime)
 
 	local tile = tile_time % 10
 	for world_id, _ in pairs(worlds_with_timed_gates) do
-		if not env.server or world.select(world_id) then
-			-- Server: Send event
-			-- Client: Assume it arrives soon
+		--print((env.server and "Server" or "Client") .. " --> FLIP!")
+		if not env.server then
 			env.predict_event(EV_TIMED_SYNC, tile)
-			--print((env.server and "Server" or "Client") .. " --> FLIP!")
+		elseif world.select(world_id) then
+			env.send_event(EV_TIMED_SYNC, tile)
 		else
+			-- World closed.
 			worlds_with_timed_gates[world_id] = nil
 		end
 	end

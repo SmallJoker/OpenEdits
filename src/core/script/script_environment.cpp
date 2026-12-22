@@ -254,8 +254,10 @@ int Script::l_predict_event(lua_State *L)
 	// World-wide events
 	Script *script = get_script(L);
 
-	if (script->getScriptType() == ST_SERVER)
-		return l_send_event(L);
+	if (script->getScriptType() == ST_SERVER) {
+		lua_pushboolean(L, true);
+		return 1;
+	}
 
 	MESSY_CPP_EXCEPTIONS_START
 	EventDest dst {
@@ -265,8 +267,9 @@ int Script::l_predict_event(lua_State *L)
 
 	ScriptEvent se;
 	script->readScriptEvent(dst, se, 1);
-	script->implPredictEvent(se);
-	return 0;
+	bool success = script->implPredictEvent(se);
+	lua_pushboolean(L, success);
+	return 1;
 	MESSY_CPP_EXCEPTIONS_END
 }
 
