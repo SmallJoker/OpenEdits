@@ -413,7 +413,7 @@ void SceneWorldRender::assignNewForeground(BlockDrawData &bdd)
 	{
 		// Add shadow.
 		auto node = new CBulkSceneNode(m_blocks_node, smgr, -1,
-			core::vector3df(1.5f, -1.5f, ZINDEX_SHADOW),
+			core::vector3df(TILESIZE * 0.15f, -TILESIZE * 0.15f, ZINDEX_SHADOW),
 			TILESIZE_DIM
 		);
 		node->drop();
