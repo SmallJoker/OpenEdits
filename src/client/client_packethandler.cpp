@@ -345,11 +345,12 @@ void Client::pkt_Join(Packet &pkt)
 	player->setScript(m_script);
 
 	player->name = pkt.readStr16();
-	player->setGodMode(pkt.read<u8>());
+	const bool godmode= pkt.read<u8>();
 	player->smiley.id = pkt.read<u8>();
 	player->readPhysics(pkt);
 
 	m_script->onPlayerEvent("join", player);
+	player->setGodMode(godmode); // "godmode" callback
 
 	if (peer_id == m_my_peer_id) {
 		m_state = ClientState::WorldPlay;
