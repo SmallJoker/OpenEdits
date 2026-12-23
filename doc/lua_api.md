@@ -91,6 +91,8 @@ Environment-related callbacks in `env`:
 
  * `.on_step(abstime)`
     * `abstime` (number), absolute timestamp
+    * Client: is called with `env.player` and `env.world` set.
+    * Server: (neither is set)
  * `.on_block_place(x, y, fg, bg)`
     * Called *before* the block is placed at coordinates `x`, `y`.
     * The server may return `false` to disallow placement.

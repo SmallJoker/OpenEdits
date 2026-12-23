@@ -473,7 +473,7 @@ void Client::pkt_Chat(Packet &pkt)
 
 void Client::pkt_ChatReplay(Packet &pkt)
 {
-	auto player = getMyPlayer();
+	auto player = getPlayerNoLock(m_my_peer_id);
 	if (!player)
 		return;
 
@@ -680,7 +680,7 @@ void Client::pkt_PlayerFlags(Packet &pkt)
 
 void Client::pkt_WorldMeta(Packet &pkt)
 {
-	auto player = getMyPlayer();
+	auto player = getPlayerNoLock(m_my_peer_id);
 	if (!player)
 		return;
 
