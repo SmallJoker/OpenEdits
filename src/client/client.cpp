@@ -138,6 +138,9 @@ void Client::step(float dtime)
 			break;
 	}
 
+	// always player lock first, world lock after.
+	SimpleLock players_lock(m_players_lock);
+
 	auto world = getWorld();
 
 	// Process block updates
@@ -171,17 +174,11 @@ void Client::step(float dtime)
 	stepPhysics(dtime);
 
 	if (world.get() && m_pos_send_timer.step(dtime)) {
-		auto player = getMyPlayer();
-		if (player->last_sent_pos != player->last_pos) {
-			player.release();
-			sendPlayerMove();
-		}
-
+		sendPlayerMove();
 		m_pos_send_timer.set(POSITION_SEND_INTERVAL);
 	}
 
-	if (m_script)
-		m_script->onStep((double)m_time / TIME_RESOLUTION);
+	m_script->onStep((double)m_time / TIME_RESOLUTION);
 }
 
 bool Client::OnEvent(GameEvent &e)
@@ -435,9 +432,12 @@ Packet Client::createPacket(Packet2Server type) const
 
 void Client::sendPlayerMove()
 {
-	auto player = getMyPlayer();
+	auto player = getPlayerNoLock(m_my_peer_id);
 	if (!player)
 		return;
+
+	if (player->last_sent_pos == player->last_pos)
+		return; // Nothing changed, no need to resend.
 
 	player->step(0.0001f); // update controls
 
@@ -495,6 +495,7 @@ void Client::processPacket(peer_t peer_id, Packet &pkt)
 		return;
 	}
 
+	SimpleLock lock(m_players_lock);
 	try {
 		pkt.data_version = m_protocol_version;
 		(this->*handler.func)(pkt);
@@ -520,8 +521,6 @@ void Client::stepPhysics(float dtime)
 	auto world = getWorld();
 	if (!world.get())
 		return;
-
-	SimpleLock lock(m_players_lock);
 
 	// This must be larger than the server step.
 	const float prediction_expiry = std::max(2.0f, 4.0f * m_con->getPeerRTT(0));

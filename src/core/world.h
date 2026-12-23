@@ -150,6 +150,7 @@ public:
 	const WorldMeta &getMeta() const { return *m_meta.get(); }
 	WorldMeta &getMeta() { return *m_meta.get(); }
 
+	/// Must be locked after `m_players_lock`.
 	mutable std::mutex mutex; // used by Server/Client
 	std::unordered_set<BlockUpdate, BlockUpdateHash> proc_queue; // for networking
 

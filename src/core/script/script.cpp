@@ -483,4 +483,23 @@ void Script::onStep(double abstime)
 	}
 
 	lua_settop(L, top);
+
+	if (0) {
+		// Ensure things do not get out of hand.
+		puts("Lua registry dump:");
+		for (unsigned i = 0; i <= 100; ++i) {
+			lua_rawgeti(L, LUA_REGISTRYINDEX, i);
+			if (lua_type(L, -1) != LUA_TFUNCTION) {
+				lua_pop(L, 1);
+				continue;
+			}
+
+			lua_Debug ar;
+			if (lua_getinfo(L, ">S", &ar)) {
+				printf("   [%d] = %s, L%d\n", i, ar.source, ar.linedefined);
+			}
+			// `lua_getinfo` pops 1.
+		}
+		ASSERT_FORCED(top == lua_gettop(L), "stack mismatch");
+	}
 }

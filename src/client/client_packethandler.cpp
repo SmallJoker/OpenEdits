@@ -273,7 +273,6 @@ void Client::pkt_Lobby(Packet &pkt)
 
 void Client::pkt_WorldData(Packet &pkt)
 {
-	SimpleLock lock(m_players_lock);
 	LocalPlayer *player = getPlayerNoLock(m_my_peer_id);
 
 	u8 mode = pkt.read<u8>();
@@ -330,7 +329,6 @@ void Client::pkt_WorldData(Packet &pkt)
 void Client::pkt_Join(Packet &pkt)
 {
 	ASSERT_FORCED(m_script, "missing script");
-	SimpleLock lock(m_players_lock);
 
 	const peer_t peer_id = pkt.read<peer_t>();
 	LocalPlayer *player = getPlayerNoLock(peer_id);
@@ -374,8 +372,6 @@ void Client::pkt_Join(Packet &pkt)
 
 void Client::pkt_Leave(Packet &pkt)
 {
-	SimpleLock lock(m_players_lock);
-
 	const peer_t peer_id = pkt.read<peer_t>();
 
 	std::unique_ptr<Player> player;
@@ -414,8 +410,6 @@ void Client::pkt_Leave(Packet &pkt)
 
 void Client::pkt_SetPosition(Packet &pkt)
 {
-	SimpleLock lock(m_players_lock);
-
 	pkt.read<u8>(); // reset progress
 
 	while (pkt.getRemainingBytes()) {
@@ -437,7 +431,6 @@ void Client::pkt_SetPosition(Packet &pkt)
 
 void Client::pkt_Move(Packet &pkt)
 {
-	SimpleLock lock(m_players_lock);
 	LocalPlayer dummy(0);
 
 	while (pkt.getRemainingBytes()) {
@@ -459,8 +452,6 @@ void Client::pkt_Move(Packet &pkt)
 
 void Client::pkt_Chat(Packet &pkt)
 {
-	SimpleLock lock(m_players_lock);
-
 	peer_t peer_id = pkt.read<peer_t>();
 	LocalPlayer *player = nullptr;
 	if (peer_id != 0) {
@@ -505,7 +496,6 @@ void Client::pkt_ChatReplay(Packet &pkt)
 // Similar to Server::stepSendBlockUpdates
 void Client::pkt_PlaceBlock(Packet &pkt)
 {
-	SimpleLock players_lock(m_players_lock);
 	LocalPlayer *player = getPlayerNoLock(m_my_peer_id);
 	if (!player)
 		return;
@@ -574,7 +564,7 @@ void Client::pkt_ScriptEvent(Packet &pkt)
 	if (pkt.data_version < 9)
 		return; // incompatible
 
-	auto my_player = getMyPlayer();
+	auto my_player = getPlayerNoLock(m_my_peer_id);
 	auto world = my_player->getWorld();
 	SimpleLock world_lock(world->mutex);
 
@@ -606,7 +596,7 @@ void Client::pkt_ScriptEvent(Packet &pkt)
 
 				m_script->setPlayer(p);
 			} else {
-				if (remove_event_prediction(my_player.ptr(), se) > 0) {
+				if (remove_event_prediction(my_player, se) > 0) {
 					// Prediction success (world-wide)
 					continue;
 				}
@@ -639,7 +629,6 @@ void Client::pkt_GodMode(Packet &pkt)
 
 	bool state = pkt.read<u8>();
 
-	SimpleLock lock(m_players_lock);
 	LocalPlayer *player = getPlayerNoLock(peer_id);
 	if (player) {
 		player->setGodMode(state);
@@ -653,8 +642,6 @@ void Client::pkt_GodMode(Packet &pkt)
 
 void Client::pkt_Smiley(Packet &pkt)
 {
-	SimpleLock lock(m_players_lock);
-
 	peer_t peer_id = pkt.read<peer_t>();
 	LocalPlayer *player = getPlayerNoLock(peer_id);
 	if (!player)
