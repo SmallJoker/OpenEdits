@@ -56,6 +56,14 @@ struct EBlockParams {
 	static void registerConvFuncs();
 	static std::map<bid_t, Converter> my_converter;
 
+	static void add_coindoor_cvt(bid_t id)
+	{
+		my_converter[id] = {
+			&EBlockParams::importCoindoor,
+			&EBlockParams::exportCoindoor
+		};
+	}
+
 	bool importParams(bid_t id, BlockParams &params) const;
 	bool exportParams(bid_t id, const BlockParams &params);
 
@@ -114,7 +122,7 @@ static std::vector<EBlockParams::Type> BLOCK_TYPE_LUT; // Indexed by block ID
 
 static std::vector<bid_t> BLOCK_ID_LUT; // Translation table
 
-static void fill_block_types()
+void EEOconverter::fillBlockTypes() const
 {
 	if (!BLOCK_TYPE_LUT.empty())
 		return;
@@ -158,6 +166,21 @@ static void fill_block_types()
 	};
 	set_array(PType::I, types_I);
 
+	auto bmgr = m_world.getBlockMgr();
+	for (u16 id : types_I) {
+		auto props = bmgr->getProps(id);
+		if (!props || id == 0 /* terminator */)
+			continue;
+		if (props->paramtypes != BlockParams::Type::U8) {
+			logger(LL_WARN, "Incompatible block: id=%d, ee=%d, oe=%d",
+				id, (int)PType::I, (int)props->paramtypes
+			);
+			continue;
+		}
+
+		EBlockParams::add_coindoor_cvt(id);
+	}
+
 	static const u16 types_III[] = { 381, 242, 0 };
 	set_array(PType::III, types_III);
 
@@ -168,6 +191,7 @@ static void fill_block_types()
 
 	set_range(PType::SSSS, 1550, 1559);
 	set_range(PType::SSSS, 1569, 1579);
+
 }
 
 static void fill_block_translations()
@@ -329,11 +353,6 @@ void EBlockParams::registerConvFuncs()
 			&EBlockParams::importSpike,
 			&EBlockParams::exportSpike
 		};
-	for (bid_t id : { Block::ID_COINDOOR, Block::ID_COINGATE, Block::ID_PIANO })
-		my_converter[id] = {
-			&EBlockParams::importCoindoor,
-			&EBlockParams::exportCoindoor
-		};
 	for (bid_t id : L{ Block::ID_TELEPORTER, 381 })
 		my_converter[id] = {
 			&EBlockParams::importTeleporter,
@@ -366,9 +385,9 @@ bool EBlockParams::exportParams(bid_t id, const BlockParams &params)
 	return true;
 }
 
-static void ensure_cache()
+void EEOconverter::ensureCache() const
 {
-	fill_block_types();
+	fillBlockTypes();
 	fill_block_translations();
 	EBlockParams::registerConvFuncs();
 }
@@ -435,7 +454,7 @@ void EEOconverter::fromFile(const std::string &filename_)
 {
 	const std::string filename = IMPORT_DIR + "/" + filename_;
 
-	ensure_cache();
+	ensureCache();
 
 	Packet zs;
 	decompress_file(zs, filename);
@@ -451,9 +470,6 @@ void EEOconverter::fromFile(const std::string &filename_)
 	m_world.createEmpty(meta.size);
 
 	auto blockmgr = m_world.getBlockMgr();
-	if (!blockmgr->isEElike()) {
-		logger(LL_WARN, "World %s may fail due to incompatibility!", "import");
-	}
 
 	std::string err;
 	EBlockParams params_in;
@@ -541,18 +557,11 @@ void EEOconverter::toFile(const std::string &filename_) const
 {
 	const std::string filename = EXPORT_DIR + "/" + filename_;
 
-	ensure_cache();
+	ensureCache();
 
 	std::ofstream os(filename, std::ios_base::binary);
 	if (!os.good())
 		throw std::runtime_error("Cannot write open file " + filename);
-
-	{
-		auto blockmgr = m_world.getBlockMgr();
-		if (!blockmgr->isEElike()) {
-			logger(LL_WARN, "World %s may fail due to incompatibility!", "export");
-		}
-	}
 
 	Packet zs;
 	zs.setBigEndian();

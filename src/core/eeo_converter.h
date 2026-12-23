@@ -30,5 +30,8 @@ public:
 	static const std::string EXPORT_DIR;
 
 private:
+	void ensureCache() const;
+	void fillBlockTypes() const;
+
 	World &m_world;
 };

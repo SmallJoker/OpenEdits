@@ -12,6 +12,7 @@
 #include "version.h"
 #include <fstream>
 #include <optional>
+#include <assert.h>
 #include <string.h> // strcmp
 
 #if BUILD_CLIENT

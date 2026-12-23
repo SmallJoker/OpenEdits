@@ -104,47 +104,6 @@ void BlockManager::setDriver(video::IVideoDriver *driver)
 
 void BlockManager::sanityCheck()
 {
-	{
-		// EE compatibility check
-		using T = BlockParams::Type;
-
-		const struct BlockToCheck {
-			bid_t block_id;
-			T type;
-		} special_blocks[] = {
-			// Must be ordered by ID
-			{ Block::ID_COINDOOR, T::U8 },
-			{ Block::ID_PIANO, T::U8 },
-			{ Block::ID_COINGATE, T::U8 },
-			{ Block::ID_TELEPORTER, T::Teleporter },
-			{ Block::ID_SPIKES, T::U8 },
-			{ Block::ID_TEXT, T::Text },
-			{ Block::ID_INVALID, T::None }
-		};
-		const BlockToCheck *to_check = special_blocks;
-		m_is_ee_like = true;
-
-		for (bid_t id = 0; id < m_props.size(); ++id) {
-			const auto prop = m_props[id];
-			if (!prop)
-				continue;
-
-			while (to_check->block_id < id)
-				to_check++;
-
-			T expected = T::None;
-			if (to_check->block_id == id)
-				expected = to_check->type;
-
-			if (prop->paramtypes != expected) {
-				logger(LL_INFO, "id=%d has EE-incompatible type %d (expected: %d)\n", id,
-					(int)prop->paramtypes, (int)expected);
-				m_is_ee_like = false;
-				break;
-			}
-		}
-	}
-
 	for (auto pack : m_packs) {
 		for (bid_t id : pack->block_ids) {
 			auto prop = m_props[id];
