@@ -232,6 +232,11 @@ Microsoft Fluent Emoji (MIT)
 
 Sounds that are not listed below were created by SmallJoker (CC BY 4.0).
 
-Piotr Barcz (CC 0)
-
- * [`piano_c4.mp3`](https://freepats.zenvoid.org/Piano/honky-tonk-piano.html)
+ * [`piano_c4.mp3`](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html) - Gonzalo, Roberto (CC 0)
+ * [`drums_clap.mp3`](https://freesound.org/people/Sorinious_Genious/sounds/561092/) - Sorinious_Genious (CC 0)
+ * [`drums_hihat_hit.mp3`](https://freesound.org/people/pjcohen/sounds/93913/) - pjcohen (CC 0)
+ * [`drums_kick0.mp3`](https://freesound.org/people/britishpirate93/sounds/160581/) - britishpirate93 (CC BY 3.0)
+ * [`drums_kick1.mp3`](https://freesound.org/people/YellowTree/sounds/503434/) - YellowTree (CC BY 4.0)
+ * [`drums_rimshot.mp3`](https://freesound.org/people/Sajmund/sounds/132418/) - Sajmund (CC 0)
+ * [`drums_shaker.mp3`](https://freesound.org/people/PanPiper5/sounds/659914/) - PanPiper5 (CC 0)
+ * [`drums_snare0.mp3`](https://freesound.org/people/johnthewizar/sounds/264801/) - johnthewizar (CC 0)

@@ -240,6 +240,10 @@ local blocks_def = {
 			return rot, nil
 		end,
 	},
+	--[[{
+		id = 368, -- fire
+
+	}]]
 }
 
 env.register_pack({

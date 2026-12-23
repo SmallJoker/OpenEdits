@@ -1,4 +1,4 @@
-local BOOST_V = 70 -- m/s
+local BOOST_V = 95 -- m/s. must reach 19 blocks high
 local GRAVITY = reg.GRAVITY_ACCEL
 local player = env.player
 

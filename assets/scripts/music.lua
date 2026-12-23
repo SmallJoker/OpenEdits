@@ -52,6 +52,43 @@ local function note_str_to_param(str)
 	return param
 end
 
+local DRUM_SOUNDS = {
+	-- [1] = asset name, [2] = modifier
+	[0] = { "drums_kick0.mp3" },
+	{ "drums_kick1.mp3" },
+	{ "drums_snare0.mp3" },
+	{ "drums_rimshot.mp3" },
+	[4] = {}, [5] = {}, [6] = {}, -- hihat, close
+	[7] = { "drums_clap.mp3" },
+	[8] = {}, -- crash, left
+	[9] = { "drums_shaker.mp3" },
+	[10] = {}, [11] = {}, [12] = {}, [13] = {}, -- tom-toms
+	[14] = { "drums_hihat_hit.mp3" }, [15] = {}, -- hard, soft
+	[16] = {}, -- crash, right
+	[17] = {}, [18] = {}, -- cymbal: soft hit, hard hit
+	[19] = {}, -- cow bell
+}
+
+for i, def in pairs(DRUM_SOUNDS) do
+	if def[1] then
+		env.require_asset(def[1])
+	end
+end
+
+local function do_play_drum_note()
+	if not gui or not env.is_me() then
+		return
+	end
+
+	local px, py = env.player:get_pos()
+	local note = env.world.get_params(px, py)
+	local def = DRUM_SOUNDS[note]
+	if not def or not def[1] then
+		return
+	end
+	gui.play_sound(def[1], def[2])
+end
+
 
 local blocks_def = {
 	{
@@ -91,8 +128,42 @@ local blocks_def = {
 		get_visuals = function(tile, note)
 			return 0, param_to_note_str(note)
 		end,
-
 	},
+	{
+		id = 83, -- Drums
+		params = env.PARAMS_TYPE_U8,
+		on_intersect_once = do_play_drum_note,
+
+		-- Appearance
+
+		tiles = {
+			{ type = env.DRAW_TYPE_ACTION, alpha = true },
+		},
+		overlay = {
+			type = gui.TOVT_TEXT_BR,
+			fg_color = 0xFFFFFFFF,
+			bg_color = 0xFF7B31EA,
+		},
+		gui_def = {
+			type = gui.ELMT_TABLE, grid = { 2, 1 }, fields = {
+				{ type = gui.ELMT_TEXT, text = "Effect" },
+				{ type = gui.ELMT_INPUT, name = "drum" },
+			},
+			values = { ["drum"] = 0 },
+			from_block = function(values, note)
+				values.drum = note
+			end,
+			on_input = function(values, k, v)
+				values[k] = tonumber(v) or values[k]
+			end,
+			on_place = function(values, x, y)
+				gui.select_block(nil, values.drum)
+			end,
+		},
+		get_visuals = function(tile, note)
+			return 0, note
+		end,
+	}
 }
 
 env.register_pack({
