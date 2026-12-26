@@ -122,25 +122,25 @@ local blocks_action = {
 		minimap_color = 0xFF000000,
 		--tiles = { { type = env.DRAW_TYPE_ACTION, shader = "demo_shader" } },
 		on_intersect = function()
-			player:set_acc(0, GRAVITY)
+			player:set_acc(nil, GRAVITY)
 		end,
 	},
 	{
 		id = 1,
 		on_intersect = function()
-			player:set_acc(-GRAVITY, 0)
+			player:set_acc(-GRAVITY, nil)
 		end,
 	},
 	{
 		id = 2,
 		on_intersect = function()
-			player:set_acc(0, -GRAVITY)
+			player:set_acc(nil, -GRAVITY)
 		end,
 	},
 	{
 		id = 3,
 		on_intersect = function()
-			player:set_acc(GRAVITY, 0)
+			player:set_acc(GRAVITY, nil)
 		end,
 	},
 	{

@@ -36,6 +36,7 @@ public:
 	void close();
 
 	Type getScriptType() const { return m_scripttype; }
+	virtual int getAPIversion() const = 0;
 	lua_State *getState() const { return m_lua; }
 	const BlockManager *getBlockMgr() const { return m_bmgr; }
 	ScriptEventManager *getSEMgr() const { return m_emgr; }

@@ -9,7 +9,9 @@
 #include "worldmeta.h"
 #include <rect.h>
 
-constexpr float DISTANCE_STEP = 0.4f; // absolute max is 0.5f
+// absolute max is 0.5f
+// One-block gaps stop working if `time_x` and `time_y` are almost equal.
+constexpr float DISTANCE_STEP = 0.4f;
 constexpr float VELOCITY_MAX = 200.0f;
 
 Player::Player(peer_t peer_id) :
@@ -261,18 +263,13 @@ void Player::step(float dtime)
 
 void Player::stepInternal(float dtime)
 {
-	/*
-		Physics issues
-		- Sliding into a 1 block gap does not work
-			-> Snap feature?
-	*/
-
 	m_collision = core::vector2d<s8>(0, 0);
 
 	pos += ((0.5f * acc * dtime) + vel) * dtime;
 	vel += acc * dtime;
 	acc = core::vector2df(0, 0);
-	//printf("dtime=%f, y=%f, y.=%f, y..=%f\n", dtime, pos.Y, vel.Y, acc.Y);
+
+	if (0) printf("dtime=%.4f, y=%.2f, y.=%.1f, y..=%.0f\n", dtime, pos.Y, vel.Y, acc.Y);
 
 	{
 		// Don't make it get any worse
@@ -351,7 +348,7 @@ void Player::stepInternal(float dtime)
 			dir_normal *= 1 / factor;
 	}
 
-	// Apply direction
+	// Apply direction unless dictated by Lua
 	{
 		if (acc.X == 0)
 			acc.X += dir_normal.X * m_physics.controls_accel;
@@ -406,6 +403,11 @@ bool Player::stepCollisions(float dtime)
 		return false;
 	}
 
+	// This looks hacky because it is. To sneak into 1 block gaps, some collisions
+	// have to be ignored, which causes side-effects when setting a high velocity in
+	// `on_intersect`, e.g. in boost blocks.
+	const core::vector2df old_vel = vel;
+
 	auto props = m_world->getBlockMgr()->getProps(block.id);
 	// single block effect
 	if (props && props->step) {
@@ -443,17 +445,16 @@ bool Player::stepCollisions(float dtime)
 		v
 		+y
 	*/
-
 	for (const auto dir : SCAN_DIR) {
 		int bx = bp.X + dir.X,
 			by = bp.Y + dir.Y;
 
-		collideWith(dtime, bx, by);
+		collideWith(dtime, bx, by, old_vel);
 	}
 	return true;
 }
 
-void Player::collideWith(float dtime, int x, int y)
+void Player::collideWith(float dtime, int x, int y, const core::vector2df old_vel)
 {
 	Block b;
 	blockpos_t bp(x, y);
@@ -472,9 +473,10 @@ void Player::collideWith(float dtime, int x, int y)
 		return;
 
 	core::rectf player(0, 0, 1, 1);
-	core::rectf block(0, 0, 1, 1);
+	// Use an oversized block to (usually) have one axis of length 1.
+	core::rectf block(-1, -1, 2, 2);
 	core::vector2df diff(x - pos.X, y - pos.Y);
-	block += diff;
+	block += diff * 2.0f;
 
 	player.clipAgainst(block);
 	if (player.getArea() < 0.001f)
@@ -485,8 +487,9 @@ void Player::collideWith(float dtime, int x, int y)
 
 	{
 		const float
-			v_abs_x = std::abs(vel.X),
-			v_abs_y = std::abs(vel.Y);
+			v_abs_x = std::abs(old_vel.X),
+			v_abs_y = std::abs(old_vel.Y);
+
 		// Prevent division by near-zero
 		if (v_abs_x > 0.125f)
 			time_x = player.getWidth() / v_abs_x;
@@ -494,9 +497,10 @@ void Player::collideWith(float dtime, int x, int y)
 			time_y = player.getHeight() / v_abs_y;
 	}
 
-	const bool is_x = time_x < time_y;
+	const bool is_x = time_x < time_y; // "Which collided first?"
 
 	// Do not collide when going away from the intersecting face
+	// Testing: do a hook jump and move downwards again.
 	int v_sign;
 	if (is_x) {
 		v_sign = get_sign(vel.X);
@@ -522,7 +526,7 @@ void Player::collideWith(float dtime, int x, int y)
 	switch (type) {
 		case CT::Position:
 			if (0) {
-				printf("collide @ (%d %d), x?=%d, t=(%.2f, %.2f), v=(%.0f, %.0f)\n",
+				printf("collide @ (%d %d), x?=%d, t=(%.3f, %.3f), v=(%.1f, %.1f)\n",
 					x, y, (int)is_x, time_x, time_y, vel.X, vel.Y);
 			}
 

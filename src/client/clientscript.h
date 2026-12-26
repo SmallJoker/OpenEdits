@@ -13,6 +13,8 @@ public:
 	void initSpecifics() override;
 	void closeSpecifics() override;
 
+	int getAPIversion() const override;
+
 	void setClient(Client *cli) { m_client = cli; }
 	void setMyPlayer(Player *player) { m_my_player = player; }
 

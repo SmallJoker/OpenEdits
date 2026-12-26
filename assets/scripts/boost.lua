@@ -6,28 +6,28 @@ local blocks_boost = {
 	{
 		id = 114, -- left
 		on_intersect = function()
-			player:set_acc(-GRAVITY, 0)
+			player:set_acc(-GRAVITY, nil)
 			player:set_vel(-BOOST_V, nil)
 		end,
 	},
 	{
 		id = 115, -- right
 		on_intersect = function()
-			player:set_acc(GRAVITY, 0)
+			player:set_acc(GRAVITY, nil)
 			player:set_vel(BOOST_V, nil)
 		end,
 	},
 	{
 		id = 116, -- up
 		on_intersect = function()
-			player:set_acc(0, -GRAVITY)
+			player:set_acc(nil, -GRAVITY)
 			player:set_vel(nil, -BOOST_V)
 		end,
 	},
 	{
 		id = 117, -- down
 		on_intersect = function()
-			player:set_acc(0, GRAVITY)
+			player:set_acc(nil, GRAVITY)
 			player:set_vel(nil, BOOST_V)
 		end,
 	},

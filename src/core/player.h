@@ -117,7 +117,7 @@ protected:
 	void stepInternal(float dtime);
 	bool stepCollisions(float dtime);
 	/// Performs a block collision
-	void collideWith(float dtime, int x, int y);
+	void collideWith(float dtime, int x, int y, const core::vector2df old_vel);
 
 	// Currently active world (nullptr if lobby)
 	RefCnt<World> m_world;

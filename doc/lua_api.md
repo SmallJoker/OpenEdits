@@ -154,10 +154,13 @@ A `userdata` object.
  * `:get_pos()` -> `x, y`
     * The block underneath is at `(floor(x + 0.5), floor(y + 0.5))`.
  * `:set_pos(x, y)`
+    * `x`, `y` (nil/number): Sets the player position. Only non-nil values are applied.
  * `:get_vel()` -> `x, y`
  * `:set_vel(x, y)`
  * `:get_acc()` -> `x, y`
  * `:set_acc(x, y)`
+    * `x`, `y` (nil/number): A non-zero value disables the player movment controls
+      for the given axis.
  * `:get_controls()` -> table
     * Table fields:
        * `jump` (bool)

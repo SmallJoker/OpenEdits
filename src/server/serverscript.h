@@ -14,6 +14,8 @@ public:
 		m_server(server)
 	{}
 
+	int getAPIversion() const override { return SCRIPT_API_VERSION; }
+
 	bool isElevated() const override { return true; }
 	Player *getMyPlayer() const override { return nullptr; }
 

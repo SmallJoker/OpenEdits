@@ -42,6 +42,16 @@ void ClientScript::closeSpecifics()
 {
 }
 
+int ClientScript::getAPIversion() const
+{
+	ASSERT_FORCED(m_client, "missing Client");
+	return std::min<int>(
+		Script::SCRIPT_API_VERSION,
+		m_client->getServerAPIversion()
+	);
+}
+
+
 Environment *ClientScript::getEnv()
 {
 	return m_client;
