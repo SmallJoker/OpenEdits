@@ -48,11 +48,6 @@ Environment *ServerScript::getEnv()
 	return m_server;
 }
 
-void ServerScript::onScriptsLoaded()
-{
-	Script::onScriptsLoaded();
-}
-
 // -------- World / events
 
 int ServerScript::l_world_select(lua_State *L)

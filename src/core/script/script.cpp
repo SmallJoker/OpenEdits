@@ -1,6 +1,6 @@
 #include "script.h"
 #include "script_utils.h"
-#include "scriptevent.h"
+#include "scriptevent.h" // m_emgr (2x)
 #include "core/blockmanager.h"
 #include "core/macros.h"
 #include "core/mediamanager.h"
@@ -13,7 +13,7 @@ Logger script_logger("Script", LL_WARN);
 static Logger &logger = script_logger;
 
 
-const int Script::SCRIPT_API_VERSION = 11;
+const int Script::SCRIPT_API_VERSION = 12;
 
 /*
 	Sandbox theory: http://lua-users.org/wiki/SandBoxes
@@ -147,6 +147,7 @@ static void process_api_whitelist(lua_State *L)
 
 bool Script::init()
 {
+	ASSERT_FORCED(!m_lua, "already initialized");
 	m_lua = lua_open();
 	if (!m_lua)
 		return false;
@@ -371,9 +372,25 @@ void Script::checkIsDuringLoad()
 
 void Script::onScriptsLoaded()
 {
-	m_emgr->onScriptsLoaded();
-
 	lua_State *L = m_lua;
+	lua_pushcfunction(L, [](lua_State *L) -> int {
+		get_script(L)->implOnScriptsLoaded();
+		return 0;
+	});
+	if (lua_pcall(L, 0, 0, 0)) {
+		char buf[200];
+		snprintf(buf, sizeof(buf), "Script startup failed: %s", lua_tostring(L, -1));
+		throw std::runtime_error(buf);
+	}
+	lua_pop(L, 1); // error message
+
+	m_loading_complete = true;
+}
+
+void Script::implOnScriptsLoaded()
+{
+	lua_State *L = m_lua;
+	m_emgr->onScriptsLoaded();
 
 	lua_getglobal(L, "env");
 	function_ref_from_field(L, -1, "on_step", m_ref_on_step);
@@ -381,8 +398,6 @@ void Script::onScriptsLoaded()
 	function_ref_from_field(L, -1, "on_world_data", m_ref_on_world_data);
 	function_ref_from_field(L, -1, "on_player_event", m_ref_on_player_event);
 	lua_pop(L, 1); // env
-
-	m_loading_complete = true;
 }
 
 void Script::setTestMode(const std::string &value)

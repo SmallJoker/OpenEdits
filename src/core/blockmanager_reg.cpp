@@ -1,24 +1,26 @@
 #include "blockmanager.h"
 #include "player.h"
 
+static constexpr float GRAVITY_DEFAULT = 100.0f;
+
 static BP_STEP_CALLBACK(step_default_down)
 {
-	player.acc.Y = +Player::GRAVITY_DEFAULT;
+	player.acc.Y = +GRAVITY_DEFAULT;
 }
 
 static BP_STEP_CALLBACK(step_arrow_left)
 {
-	player.acc.X = -Player::GRAVITY_DEFAULT;
+	player.acc.X = -GRAVITY_DEFAULT;
 }
 
 static BP_STEP_CALLBACK(step_arrow_up)
 {
-	player.acc.Y = -Player::GRAVITY_DEFAULT;
+	player.acc.Y = -GRAVITY_DEFAULT;
 }
 
 static BP_STEP_CALLBACK(step_arrow_right)
 {
-	player.acc.X = +Player::GRAVITY_DEFAULT;
+	player.acc.X = +GRAVITY_DEFAULT;
 }
 
 static BP_STEP_CALLBACK(step_arrow_none)

@@ -13,6 +13,9 @@ env.on_player_event = function(event, arg)
 			godmode = false,
 			coins = 0,
 		}
+		if not env.server and env.API_VERSION >= 12 then
+			env.player:set_physics(reg.PLAYER_PHYSICS, true)
+		end
 		if env.is_me() then
 			reg.my_player_id = id
 		end

@@ -349,22 +349,20 @@ int PlayerRef::get_physics(lua_State *L)
 	return 1;
 }
 
-static const PlayerPhysics defaults;
 
 template <float PlayerPhysics::*VAR>
-static inline void set_phys_var(lua_State *L, PlayerPhysics &phys)
+static inline void set_phys_var(lua_State *L, PlayerPhysics &phys, const PlayerPhysics &fallback)
 {
 	if (lua_isnil(L, -1))
 		return;
 
 	lua_Number num = luaL_checknumber(L, -1);
 	// NaN --> default value
-	phys.*VAR = (num != num) ? defaults.*VAR : num;
+	phys.*VAR = (num != num) ? fallback.*VAR : num;
 }
 
 int PlayerRef::set_physics(lua_State *L)
 {
-	MESSY_CPP_EXCEPTIONS_START
 	Player *player = toPlayerRef(L, 1)->m_player;
 	if (!player)
 		return 0;
@@ -375,20 +373,24 @@ int PlayerRef::set_physics(lua_State *L)
 	if (script->getScriptType() != Script::ST_CLIENT)
 		luaL_error(L, "Client-only");
 
-	PlayerPhysics phys = player->getPhysicsRef();
+	bool set_default = false;
+	if (!lua_isnoneornil(L, 3)) {
+		luaL_checktype(L, 3, LUA_TBOOLEAN);
+		set_default = lua_toboolean(L, 3);
+	}
+	PlayerPhysics &phys = player->getPhysicsRef(!set_default);
+	const PlayerPhysics &fallback = player->getPhysicsRef(false);
 
 	lua_getfield(L, 2, "ctrl_accel");
-	set_phys_var<&PlayerPhysics::controls_accel>(L, phys);
+	set_phys_var<&PlayerPhysics::controls_accel>(L, phys, fallback);
 	lua_pop(L, 1);
 
 	lua_getfield(L, 2, "jump_speed");
-	set_phys_var<&PlayerPhysics::jump_speed>(L, phys);
+	set_phys_var<&PlayerPhysics::jump_speed>(L, phys, fallback);
 	lua_pop(L, 1);
 
 	phys.setModified();
-	player->getPhysicsRef() = phys;
 	return 0;
-	MESSY_CPP_EXCEPTIONS_END
 }
 
 

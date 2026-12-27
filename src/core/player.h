@@ -57,7 +57,8 @@ public:
 	/// `send_all`: To be used in Join packets
 	void writePhysics(Packet &pkt, bool send_all = false) const;
 
-	PlayerPhysics &getPhysicsRef() { return m_physics; }
+	PlayerPhysics &getPhysicsRef(bool get_active = true)
+	{ return get_active ? m_physics : m_physics_default; }
 
 	PlayerControls getControls() const { return m_controls; }
 	// True: outdated controls -> send update to server
@@ -109,8 +110,6 @@ public:
 		int override_index = 0;
 	} smiley;
 
-	static constexpr float GRAVITY_DEFAULT = 100.0f;
-
 protected:
 	Player(peer_t peer_id);
 
@@ -128,7 +127,7 @@ protected:
 	Script *m_script_backup = nullptr;
 
 	PlayerControls m_controls;
-	PlayerPhysics m_physics;
+	PlayerPhysics m_physics, m_physics_default;
 	core::vector2d<s8> m_collision;
 
 	u32 m_prng_state;

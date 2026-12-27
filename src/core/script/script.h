@@ -93,8 +93,11 @@ protected:
 
 	// -------- Callbacks
 public:
-	virtual void onScriptsLoaded();
+	void onScriptsLoaded();
+protected:
+	virtual void implOnScriptsLoaded();
 
+public:
 	void onStep(double abstime);
 
 	/// Falls back to id=0 if `props` has no intersect callback

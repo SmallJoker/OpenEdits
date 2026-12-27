@@ -23,9 +23,6 @@ protected:
 	void initSpecifics() override;
 	Environment *getEnv() override;
 
-public:
-	void onScriptsLoaded() override;
-
 
 	// -------- World / events
 protected:

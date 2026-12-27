@@ -16,7 +16,12 @@ EE-like:
 ]]
 
 reg = {
-	GRAVITY_ACCEL = 100, -- m/s²
+	GRAVITY_ACCEL = env.API_VERSION >= 12 and 150 or 100, -- m/s²
+	PLAYER_PHYSICS = {
+		ctrl_accel = 70,
+		jump_speed = 36,
+	},
+
 	-- Per-world player data. Created on join, removed on leave
 	_player_data = {},
 }

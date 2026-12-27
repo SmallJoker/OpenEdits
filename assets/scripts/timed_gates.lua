@@ -59,7 +59,8 @@ env.on_step = function(abstime)
 
 	local prev_tile_time = tile_time
 	tile_time = math.floor(abstime)
-	if tile_time == prev_tile_time then
+	-- Skip initial step in a new world.
+	if tile_time - prev_tile_time ~= 1 then
 		return
 	end
 

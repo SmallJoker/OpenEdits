@@ -171,8 +171,10 @@ A `userdata` object.
        * `ctrl_accel` (number|boolean): controls-induced player acceleration
        * `jump_speed` (number|boolean): jump speed. Should be positive.
        * `NAN` values will reset parameters to their defaults.
- * `:set_physics(def)`
+ * `:set_physics(def, [set_defaults])`
     * `def` (table): see `:get_physics`
+    * `set_defaults` (optional, boolean): Whether to change the defaults,
+      default `false`. API_VERSION >= 12 only.
     * For clients only. Distributed automatically.
  * `:set_smiley(def)`
     * Client only.
@@ -190,7 +192,7 @@ The following functions `next_prn`, `set_pos`, `set_vel` and `set_acc` are only
 allowed inside of the current player physics engine step.
 This is to avoid desync issues between the server and client(s).
 
-Player-related callbacks in `env`:
+Player-related fields in `env`:
 
  * `.on_player_event(event, ...)`
     * Callback to overwrite at load time

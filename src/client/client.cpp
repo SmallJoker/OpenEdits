@@ -178,7 +178,7 @@ void Client::step(float dtime)
 		m_pos_send_timer.set(POSITION_SEND_INTERVAL);
 	}
 
-	if (world.get()) {
+	if (world.get() && (int)m_state >= (int)ClientState::WorldPlay) {
 		m_script->setPlayer(getPlayerNoLock(m_my_peer_id));
 		m_script->onStep((double)m_time / TIME_RESOLUTION);
 	}
