@@ -155,6 +155,7 @@ public:
 
 	void registerUnittestPacks();
 
+	/// Takes ownership of `pack`.
 	void registerPack(BlockPack *pack);
 	void setDriver(video::IVideoDriver *driver);
 	void setMediaMgr(MediaManager *media) { m_media = media; }

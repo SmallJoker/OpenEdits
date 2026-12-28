@@ -26,31 +26,16 @@ struct Block {
 	explicit Block() : Block(0) {}
 	explicit Block(bid_t fg) : id(fg), tile(0) {}
 
+	// Used by EEOconverter and unitests.
 	enum BlockIDs : bid_t {
-		ID_KEY_R = 6,
-		ID_KEY_G,
-		ID_KEY_B,
-		ID_DOOR_R = 23,
-		ID_DOOR_G,
-		ID_DOOR_B,
-		ID_GATE_R = 26,
-		ID_GATE_G,
-		ID_GATE_B,
-		ID_COINDOOR = 43,
-		ID_COINGATE = 165,
-		ID_TIMED_GATE_1 = 156,
-		ID_TIMED_GATE_2 = 157,
+		ID_BOOST_L = 114,
+		ID_BOOST_R = 115,
+		ID_BOOST_U = 116,
+		ID_BOOST_D = 117,
 		ID_SWITCH = 113,
 		ID_SWITCH_DOOR = 184,
 		ID_SWITCH_GATE = 185,
-		ID_SECRET = 50,
-		ID_BLACKREAL = 44,
-		ID_BLACKFAKE = 243,
-		ID_COIN = 100,
-		ID_PIANO = 77,
 		ID_TELEPORTER = 242,
-		ID_SPAWN = 255,
-		ID_CHECKPOINT = 360,
 		ID_SPIKES = 361,
 		ID_TEXT = 1000,
 		ID_INVALID = UINT16_MAX

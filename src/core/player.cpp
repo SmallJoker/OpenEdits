@@ -11,7 +11,7 @@
 
 // absolute max is 0.5f
 // One-block gaps stop working if `time_x` and `time_y` are almost equal.
-constexpr float DISTANCE_STEP = 0.4f;
+constexpr float DISTANCE_STEP = 0.3f;
 constexpr float VELOCITY_MAX = 200.0f;
 
 Player::Player(peer_t peer_id) :
@@ -51,6 +51,7 @@ void Player::setWorld(RefCnt<World> world)
 
 	if (!keep_progress) {
 		m_physics = PlayerPhysics();
+		m_physics_default = PlayerPhysics();
 		setPosition({0, 0});
 		setGodMode(false);
 
@@ -186,6 +187,46 @@ void Player::writeFlags(Packet &pkt, playerflags_t mask) const
 	pkt.write<playerflags_t>(mask);
 }
 
+static inline float newton_raphson(float t, float a, float v)
+{
+	float dsdt = a * t + v; // slope
+
+	// If the slope is negative, try to reach the negative distance target.
+	float s = (0.5f * a * t + v) * t - (DISTANCE_STEP * ((dsdt > 0) * 2 - 1));
+	return t - s / dsdt;
+}
+
+template<float core::vector2df::*AX>
+static float get_next_step_dtime(const Player &p)
+{
+	const float
+		a = p.acc.*AX,
+		v = p.vel.*AX;
+	float dtime = 10.0f; // something large
+
+	if (std::abs(a) > 1.0f) {
+		if (v * a < -0.1f) {
+			// Time of the parabola peak, when: v + a * t_peak == 0
+			float t_peak = -v / a;
+			if (t_peak > 0)
+				dtime = std::min(dtime, t_peak);
+		}
+
+		// Newton-Raphson method because the Quadratic formula disappointed me
+		// For some reason, this is slower than `sqrt`.
+		float t_nr = 0.005f; // educated guess
+		t_nr = newton_raphson(t_nr, a, v);
+		t_nr = newton_raphson(t_nr, a, v);
+		dtime = std::min(dtime, t_nr);
+
+		return dtime;
+	}
+
+	const float v_abs = std::abs(v);
+	if (v_abs > 0.1f)
+		return DISTANCE_STEP / v_abs;
+	return dtime;
+}
 
 void Player::step(float dtime)
 {
@@ -218,46 +259,38 @@ void Player::step(float dtime)
 	if (m_script)
 		m_script->setPlayer(this);
 
-	// Maximum travel distance per iteration
-	while (true) {
-		float dtime2 = dtime;
+	const float initial_dtime = dtime;
 
-		// Note: discards the sign!
-		float v = vel.getLength();
-		float a = acc.getLength();
-		if (a > 0.1f) {
-			// TODO: One step at the peak of the parabola
+	// Boost blocks: usually 7 iterations @ 60 Hz -> 420 per second
+	const int allowed_iterations = std::max(5.0f, dtime * 500.0f); // max. 500 per second
+	int iteration;
+	for (iteration = 0; dtime > 0.0001f; ++iteration) {
+		float tx = get_next_step_dtime<&core::vector2df::X>(*this);
+		float ty = get_next_step_dtime<&core::vector2df::Y>(*this);
+		float dtime2 = std::min(dtime, std::min(tx, ty));
 
-			// One step at fixed distance (approximation)
-			// 0 = (0.5 * a) * t² + (v) * t - max_d
-			// t = (-v ± sqrt(v² + 2*a*max_d)) / a
-			float sq = sqrt(v * v + 2 * a * DISTANCE_STEP);
-			float t1 = (-v - sq) / a;
-			float t2 = (-v + sq) / a;
-			if (t1 > 0)
-				dtime2 = std::min(dtime2, t1);
-			if (t2 > 0)
-				dtime2 = std::min(dtime2, t2);
-		} else if (v > 0.01f) {
-			dtime2 = DISTANCE_STEP / v;
-		}
-
-		if (dtime2 * 35.0f < dtime) {
-			// The ratio 1/30 is acceptable on 60 FPS, use a bit more just to
-			// be sure there are no server-side/unittest issues
-			printf("Player:step() takes too long. Approx. %i iterations. STOP!\n", (int)(dtime / dtime2));
+		if (iteration > allowed_iterations) {
+			fprintf(stderr, "Player:step() takes too long. "
+				"Needs approx. %i + %i more iterations. STOP!\n",
+				iteration, (int)(dtime / dtime2)
+			);
 			dtime = dtime2;
 			break;
 		}
 
-		if (dtime2 >= dtime)
-			break;
-
+		const auto old_pos = pos.Y;
 		stepInternal(dtime2);
 		dtime -= dtime2;
+
+		if (std::abs(pos.Y - old_pos) > DISTANCE_STEP * 1.2f) {
+			fprintf(stderr, "dtime calc error! dtime2=%.4f, posY=%.1f, diff=%+.2f\n",
+				dtime2, old_pos, pos.Y - old_pos);
+		}
+	}
+	if (0 && iteration > 10) {
+		printf("%d iterations, %.1f / s\n", iteration, iteration / initial_dtime);
 	}
 
-	stepInternal(dtime);
 	inside_player_step = false;
 }
 
@@ -370,10 +403,10 @@ void Player::stepInternal(float dtime)
 		const float sign_x = get_sign(vel.X);
 		const float sign_y = get_sign(vel.Y);
 
-		const float coeff_n = 0.04f; // Newton
+		// https://en.wikipedia.org/wiki/Drag_equation (simplified)
+		const float coeff_n = 0.04f;
 		acc.X += coeff_n * (vel.X * vel.X) * -sign_x;
 		acc.Y += coeff_n * (vel.Y * vel.Y) * -sign_y;
-
 	}
 
 	// snap to grid
@@ -403,9 +436,8 @@ bool Player::stepCollisions(float dtime)
 		return false;
 	}
 
-	// This looks hacky because it is. To sneak into 1 block gaps, some collisions
-	// have to be ignored, which causes side-effects when setting a high velocity in
-	// `on_intersect`, e.g. in boost blocks.
+	// `on_intersect` may change the player velocity, in e.g. in boost blocks.
+	// However, the collisions must be processed using the values that caused them:
 	const core::vector2df old_vel = vel;
 
 	auto props = m_world->getBlockMgr()->getProps(block.id);
@@ -503,11 +535,11 @@ void Player::collideWith(float dtime, int x, int y, const core::vector2df old_ve
 	// Testing: do a hook jump and move downwards again.
 	int v_sign;
 	if (is_x) {
-		v_sign = get_sign(vel.X);
+		v_sign = get_sign(old_vel.X);
 		if (v_sign == -get_sign(diff.X))
 			return;
 	} else {
-		v_sign = get_sign(vel.Y);
+		v_sign = get_sign(old_vel.Y);
 		if (v_sign == -get_sign(diff.Y))
 			return;
 	}
@@ -526,8 +558,10 @@ void Player::collideWith(float dtime, int x, int y, const core::vector2df old_ve
 	switch (type) {
 		case CT::Position:
 			if (0) {
-				printf("collide @ (%d %d), x?=%d, t=(%.3f, %.3f), v=(%.1f, %.1f)\n",
-					x, y, (int)is_x, time_x, time_y, vel.X, vel.Y);
+				printf("collide @ (%d %d), x?=%d, isect=(%.2f, %.2f), "
+					"v=(%.1f, %.1f), t=(%.3f, %.3f)\n",
+					x, y, (int)is_x, player.getWidth(), player.getHeight(),
+					old_vel.X, old_vel.Y, time_x, time_y);
 			}
 
 			if (is_x) {

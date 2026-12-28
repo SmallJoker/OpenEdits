@@ -27,6 +27,12 @@ static BP_STEP_CALLBACK(step_arrow_none)
 {
 }
 
+static constexpr float BOOST_SPEED = 120.0f;
+static BP_STEP_CALLBACK(step_boost_left)  { player.vel.X = -BOOST_SPEED; }
+static BP_STEP_CALLBACK(step_boost_right) { player.vel.X = +BOOST_SPEED; }
+static BP_STEP_CALLBACK(step_boost_up)    { player.vel.Y = -BOOST_SPEED; }
+static BP_STEP_CALLBACK(step_boost_down)  { player.vel.Y = +BOOST_SPEED; }
+
 void BlockManager::registerUnittestPacks()
 {
 	BlockPack *pack;
@@ -65,6 +71,21 @@ void BlockManager::registerUnittestPacks()
 			BlockDrawType::Action, BlockDrawType::Action,
 			BlockDrawType::Action, BlockDrawType::Action
 		});
+	}
+
+	{
+		pack = new BlockPack("boost");
+		pack->default_type = BlockDrawType::Action;
+		pack->block_ids = {
+			Block::ID_BOOST_L, Block::ID_BOOST_R,
+			Block::ID_BOOST_U, Block::ID_BOOST_D
+		};
+		registerPack(pack);
+
+		m_props[Block::ID_BOOST_L]->step = step_boost_left;
+		m_props[Block::ID_BOOST_R]->step = step_boost_right;
+		m_props[Block::ID_BOOST_U]->step = step_boost_up;
+		m_props[Block::ID_BOOST_D]->step = step_boost_down;
 	}
 
 	{
