@@ -202,6 +202,8 @@ static float get_next_step_dtime(const Player &p)
 	const float
 		a = p.acc.*AX,
 		v = p.vel.*AX;
+	const float v_abs = std::abs(v);
+
 	float dtime = 10.0f; // something large
 
 	if (std::abs(a) > 1.0f) {
@@ -214,7 +216,9 @@ static float get_next_step_dtime(const Player &p)
 
 		// Newton-Raphson method because the Quadratic formula disappointed me
 		// For some reason, this is slower than `sqrt`.
-		float t_nr = 0.005f; // educated guess
+		float t_nr = (v_abs > 0.1f)
+			? DISTANCE_STEP / v_abs
+			: std::min(dtime, 0.08f); // educated guess
 		t_nr = newton_raphson(t_nr, a, v);
 		t_nr = newton_raphson(t_nr, a, v);
 		dtime = std::min(dtime, t_nr);
@@ -222,7 +226,6 @@ static float get_next_step_dtime(const Player &p)
 		return dtime;
 	}
 
-	const float v_abs = std::abs(v);
 	if (v_abs > 0.1f)
 		return DISTANCE_STEP / v_abs;
 	return dtime;
@@ -278,11 +281,17 @@ void Player::step(float dtime)
 			break;
 		}
 
+		if (0) {
+			printf("step: pos=(%.1f, %.1f) vel=(%.1f, %.1f), acc=(%.1f, %.1f) -> dt=%.4f\n",
+				pos.X, pos.Y, vel.X, vel.Y, acc.X, acc.Y, dtime2);
+		}
+
 		const auto old_pos = pos.Y;
 		stepInternal(dtime2);
 		dtime -= dtime2;
 
-		if (std::abs(pos.Y - old_pos) > DISTANCE_STEP * 1.2f) {
+		// Avoid false-positives when teleporting.
+		if (!did_jerk && std::abs(pos.Y - old_pos) > DISTANCE_STEP * 1.2f) {
 			fprintf(stderr, "dtime calc error! dtime2=%.4f, posY=%.1f, diff=%+.2f\n",
 				dtime2, old_pos, pos.Y - old_pos);
 		}
@@ -343,16 +352,20 @@ void Player::stepInternal(float dtime)
 		props = m_world->getBlockMgr()->getProps(block.id);
 	}
 
-	if (props && bp != last_pos) {
-		if (m_script)
-			m_script->onIntersectOnce(bp, props);
+	if (props && bp != last_pos && m_script) {
+		m_script->onIntersectOnce(bp, props);
+
+		blockpos_t bp2 = getCurrentBlockPos();
+		if (bp != bp2)
+			did_jerk = true;
+		bp = bp2;
 	}
 
 	if (!godmode) {
 		if (!stepCollisions(dtime))
 			return; // fail!
 
-		// Position changes (e.g. portal)
+		// *Should* not have changed again. Update anyway.
 		bp = getCurrentBlockPos();
 	}
 

@@ -72,7 +72,7 @@ void Script::onIntersectOnce(blockpos_t pos, const BlockProperties *props)
 	lua_State *L = m_lua;
 	m_last_block_id = props->id;
 
-	if (!props || !props->haveOnIntersectOnce())
+	if (!props->haveOnIntersectOnce())
 		return; // NOP
 
 	Block block;
@@ -80,7 +80,7 @@ void Script::onIntersectOnce(blockpos_t pos, const BlockProperties *props)
 		m_world->getBlock(pos, &block);
 
 	lua_pushnumber(L, block.tile);
-	callFunction(props->ref_intersect_once, 0, "on_intersect_once", 1, true);
+	(void)callFunction(props->ref_intersect_once, 0, "on_intersect_once", 1, true);
 }
 
 int Script::onCollide(CollisionInfo ci)

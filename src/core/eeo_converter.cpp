@@ -348,7 +348,7 @@ void EBlockParams::registerConvFuncs()
 {
 	using L = std::initializer_list<bid_t>;
 
-	for (bid_t id : { 1625, 1627, 1629, 1631, 1633, 1635 })
+	for (bid_t id : { 361, 1625, 1627, 1629, 1631, 1633, 1635 })
 		my_converter[id] = {
 			&EBlockParams::importSpike,
 			&EBlockParams::exportSpike

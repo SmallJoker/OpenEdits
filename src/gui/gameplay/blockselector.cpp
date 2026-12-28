@@ -112,9 +112,11 @@ bool SceneBlockSelector::toggleScriptElements(const SEvent &e)
 
 		if (props && props->id == m_selected.getId())
 			return true; // just close
+		// open another one
 	}
 
-	auto tab = m_gui->addTab(core::recti(), e.GUIEvent.Caller, ID_ScriptElements);
+	auto parent = e.GUIEvent.Caller; // block button
+	auto tab = m_gui->addTab(core::recti(), parent, ID_ScriptElements);
 	auto *le_root = m_guiscript->openGUI(m_selected.getId(), tab);
 	if (!le_root) {
 		// No GUI
@@ -142,6 +144,8 @@ bool SceneBlockSelector::toggleScriptElements(const SEvent &e)
 		(s16)(w - 3),
 		(s16)(h - 2)
 	});
+	// Prevent covering the dialog by nearby buttons.
+	parent->getParent()->bringToFront(parent);
 	return true;
 }
 

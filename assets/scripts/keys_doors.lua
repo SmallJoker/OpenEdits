@@ -2,10 +2,10 @@ local world = env.world
 
 local tiles_door = {
 	{ type = env.DRAW_TYPE_SOLID },
-	{ type = env.DRAW_TYPE_DECORATION, alpha = true },
+	{ type = env.DRAW_TYPE_ACTION, alpha = true },
 }
 local tiles_gate = {
-	{ type = env.DRAW_TYPE_DECORATION, alpha = true },
+	{ type = env.DRAW_TYPE_ACTION, alpha = true },
 	{ type = env.DRAW_TYPE_SOLID },
 }
 
