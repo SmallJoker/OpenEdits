@@ -17,8 +17,10 @@ class World;
 using smiley_id_t = u8; // used in packets
 
 struct PlayerPhysics {
+	// TODO: This sucks. Replace it. I need multiple levels, and update the final value.
 	float controls_accel = 75.0f;
 	float jump_speed = 30.0f;
+	float jump_cooldown = 0.2f;
 
 	void setModified()
 	{ resend_counter = 3; }

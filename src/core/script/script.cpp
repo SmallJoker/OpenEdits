@@ -58,6 +58,9 @@ static int l_error(lua_State *L)
 static int l_panic(lua_State *L)
 {
 	logger(LL_ERROR, "Panic! %s\n", lua_tostring(L, -1));
+#ifdef __GCC__
+	__builtin_trap();
+#endif
 	return 0;
 }
 

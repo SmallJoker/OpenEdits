@@ -99,13 +99,21 @@ void Player::readPhysics(Packet &pkt)
 	pkt.read(m_controls.dir.X);
 	pkt.read(m_controls.dir.Y);
 
-	if (have_physics) {
+	do {
+		if (!have_physics)
+			break;
+
 		// Get the server to broadcast these values a few times
 		m_physics.setModified();
 
 		pkt.read(m_physics.controls_accel);
 		pkt.read(m_physics.jump_speed);
-	}
+
+		if (proto_ver < 15)
+			break;
+
+		pkt.read(m_physics.jump_cooldown);
+	} while (0);
 }
 
 void Player::writePhysics(Packet &pkt, bool send_all) const
@@ -136,10 +144,20 @@ void Player::writePhysics(Packet &pkt, bool send_all) const
 	pkt.write(m_controls.dir.X);
 	pkt.write(m_controls.dir.Y);
 
-	if (proto_ver >= 11 && have_physics) {
+	do {
+		if (!have_physics)
+			break;
+		if (proto_ver < 11)
+			break;
+
 		pkt.write(m_physics.controls_accel);
 		pkt.write(m_physics.jump_speed);
-	}
+
+		if (proto_ver < 15)
+			break;
+
+		pkt.write(m_physics.jump_cooldown);
+	} while (0);
 }
 
 bool Player::setControls(const PlayerControls &ctrl)
@@ -216,13 +234,16 @@ static float get_next_step_dtime(const Player &p)
 
 		// Newton-Raphson method because the Quadratic formula disappointed me
 		// For some reason, this is slower than `sqrt`.
-		float t_nr = (v_abs > 0.1f)
+		float t_nr = (v_abs > 0.5f)
 			? DISTANCE_STEP / v_abs
-			: std::min(dtime, 0.08f); // educated guess
+			: 0.08f; // educated guess
 		t_nr = newton_raphson(t_nr, a, v);
 		t_nr = newton_raphson(t_nr, a, v);
-		dtime = std::min(dtime, t_nr);
-
+		if (t_nr > 0.0f) {
+			dtime = std::min(dtime, t_nr);
+		} else {
+			fprintf(stderr, "step: dtime <= 0! v=%.2f a=%.2f", v, a);
+		}
 		return dtime;
 	}
 
@@ -264,8 +285,8 @@ void Player::step(float dtime)
 
 	const float initial_dtime = dtime;
 
-	// Boost blocks: usually 7 iterations @ 60 Hz -> 420 per second
-	const int allowed_iterations = std::max(5.0f, dtime * 500.0f); // max. 500 per second
+	// Boost blocks: at d = 0.3 usually 7 iterations @ 60 Hz -> 420 per second
+	const int allowed_iterations = std::max(5.0f, dtime / DISTANCE_STEP * 150.0f);
 	int iteration;
 	for (iteration = 0; dtime > 0.0001f; ++iteration) {
 		float tx = get_next_step_dtime<&core::vector2df::X>(*this);
@@ -375,10 +396,10 @@ void Player::stepInternal(float dtime)
 	if (m_controls.jump && m_jump_cooldown <= 0 && m_physics.jump_speed != 0.0f) {
 		if (get_sign(m_collision.X * acc.X) == 1 && vel.X == 0) {
 			vel.X += m_collision.X * -m_physics.jump_speed;
-			m_jump_cooldown = 0.2f;
+			m_jump_cooldown = m_physics.jump_cooldown;
 		} else if (get_sign(m_collision.Y * acc.Y) == 1 && vel.Y == 0) {
 			vel.Y += m_collision.Y * -m_physics.jump_speed;
-			m_jump_cooldown = 0.2f;
+			m_jump_cooldown = m_physics.jump_cooldown;
 		}
 	}
 

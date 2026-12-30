@@ -15,6 +15,11 @@ env.on_player_event = function(event, arg)
 		}
 		if not env.server and env.API_VERSION >= 12 then
 			env.player:set_physics(reg.PLAYER_PHYSICS, true)
+			local all_nan = {}
+			for k, _ in pairs(reg.PLAYER_PHYSICS) do
+				all_nan[k] = 0/0
+			end
+			env.player:set_physics(all_nan)
 		end
 		if env.is_me() then
 			reg.my_player_id = id

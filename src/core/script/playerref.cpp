@@ -345,6 +345,8 @@ int PlayerRef::get_physics(lua_State *L)
 	lua_setfield(L, -2, "ctrl_accel");
 	lua_pushnumber(L, phys.jump_speed);
 	lua_setfield(L, -2, "jump_speed");
+	lua_pushnumber(L, phys.jump_cooldown);
+	lua_setfield(L, -2, "jump_cooldown");
 
 	return 1;
 }
@@ -387,6 +389,10 @@ int PlayerRef::set_physics(lua_State *L)
 
 	lua_getfield(L, 2, "jump_speed");
 	set_phys_var<&PlayerPhysics::jump_speed>(L, phys, fallback);
+	lua_pop(L, 1);
+
+	lua_getfield(L, 2, "jump_cooldown");
+	set_phys_var<&PlayerPhysics::jump_cooldown>(L, phys, fallback);
 	lua_pop(L, 1);
 
 	phys.setModified();

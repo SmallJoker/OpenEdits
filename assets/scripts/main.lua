@@ -20,6 +20,7 @@ reg = {
 	PLAYER_PHYSICS = {
 		ctrl_accel = 70,
 		jump_speed = 36,
+		jump_cooldown = 0.15,
 	},
 
 	-- Per-world player data. Created on join, removed on leave
