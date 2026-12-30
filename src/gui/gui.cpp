@@ -390,6 +390,11 @@ io::IFileSystem *Gui::getFileSystem()
 	return m_device->getFileSystem();
 }
 
+gui::ICursorControl *Gui::getCursorControl()
+{
+	return m_device->getCursorControl();
+}
+
 void Gui::setSceneFromClientState()
 {
 	ClientState state = ClientState::None;

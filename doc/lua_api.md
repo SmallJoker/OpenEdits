@@ -168,8 +168,9 @@ A `userdata` object.
        * Note: `dir_(x|y)` may have any value range.
  * `:get_physics()` -> table
     * Table fields: (all optional)
-       * `ctrl_accel` (number|boolean): controls-induced player acceleration
-       * `jump_speed` (number|boolean): jump speed. Should be positive.
+       * `ctrl_accel` (number): controls-induced player acceleration
+       * `jump_speed` (number): jump speed. Should be positive.
+       * `jump_cooldown` (number): Time between jumps.
        * `NAN` values will reset parameters to their defaults.
  * `:set_physics(def, [set_defaults])`
     * `def` (table): see `:get_physics`
@@ -238,6 +239,8 @@ Namespace: `gui`. Only available for GUI clients.
     * Depends on `env.require_asset`
     * `modifier` (optional, table)
        * `pitch` (number): sound pitch. Default: `1.0`
+       * `absolute` (boolean): Whether `pos` is absolute, default `true`.
+       * `pos` (table): `{ x, y }`
  * `select_block(block_id, ...)`
     * `block_id` (nil/number): Block ID to select
     * `...`: Block Parameters (variable)
@@ -419,7 +422,7 @@ Block Definition - callbacks:
  * `on_intersect()` -> `nil`
     * Called while the player's center position is within the block.
  * `on_intersect_once(tile)` -> `nil`
-    * Called once when entering the block.
+    * Called once when entering the block, with or without godmode.
     * `tile` (number): The tile index of the block
 
 **Guideline for tile changes**

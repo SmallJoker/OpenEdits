@@ -10,6 +10,7 @@
 #include "smileyselector.h"
 #include "world_render.h"
 // Irrlicht includes
+#include <ICursorControl.h>
 #include <IGUIButton.h>
 #include <IGUIEditBox.h>
 #include <IGUIEnvironment.h>
@@ -319,6 +320,20 @@ void SceneGameplay::step(float dtime)
 			(s16)br.X, (s16)br.Y
 		});
 	}
+
+	if (m_may_drag_draw) {
+		auto lock = m_gui->getClient()->getMyPlayer();
+
+		auto cursor = m_gui->getCursorControl();
+		auto pos = cursor->getPosition();
+
+		SEvent e {};
+		e.EventType = EET_MOUSE_INPUT_EVENT;
+		e.MouseInput.Event = EMIE_MOUSE_MOVED;
+		e.MouseInput.X = pos.X;
+		e.MouseInput.Y = pos.Y;
+		onMouseInput(e);
+	}
 }
 
 static bool editbox_move_to_end(gui::IGUIEnvironment *guienv)
@@ -485,71 +500,8 @@ bool SceneGameplay::OnEvent(const SEvent &e)
 			case EMIE_MOUSE_MOVED:
 			case EMIE_LMOUSE_PRESSED_DOWN:
 			case EMIE_RMOUSE_PRESSED_DOWN:
-				{
-					auto world = m_gui->getClient()->getWorld();
-					if (!world || !m_blockselector)
-						break;
-
-					// Place currently selected block
-					bool l_pressed = e.MouseInput.Event == EMIE_LMOUSE_PRESSED_DOWN;
-					// Place bid=0
-					bool r_pressed = e.MouseInput.Event == EMIE_RMOUSE_PRESSED_DOWN;
-
-					bool is_defined = m_drag_draw_block.getId() != Block::ID_INVALID;
-					bool can_drag_draw = (m_may_drag_draw || m_drag_draw_cooldown == 0.0f)
-						&& is_defined;
-
-					if (!(can_drag_draw || l_pressed || r_pressed))
-						break;
-
-					blockpos_t bp;
-					if (!getBlockFromPixel(e.MouseInput.X, e.MouseInput.Y, bp))
-						break;
-
-					Block block;
-					if (!world->getBlock(bp, &block))
-						break;
-
-					if (r_pressed && e.MouseInput.Control) {
-						// Copy block
-						bid_t block_id;
-						BlockParams params;
-
-						block_id = block.id;
-						if (block_id == 0)
-							block_id = block.bg;
-						else
-							world->getParams(bp, &params);
-
-						// Avoid movement keys to leak into GUI elements
-						m_gui->guienv->setFocus(nullptr);
-						m_blockselector->setParamsFromBlock(block_id, params);
-						break;
-					}
-
-					if (l_pressed && !is_defined) {
-						m_blockselector->getBlockUpdate(bp, block, m_drag_draw_block);
-					}
-
-					if (r_pressed && !is_defined) {
-						// Update block ID on click
-						// Pick background if there is no foreground
-						m_drag_draw_block.setErase(block.id == 0);
-					}
-
-					BlockUpdate bu = m_drag_draw_block;
-					bu.pos = bp;
-					if (m_erase_mode)
-						bu.setErase(m_drag_draw_block.isBackground());
-
-					if (!m_may_drag_draw)
-						m_drag_draw_cooldown = 0.15f;
-
-					// Avoid movement keys to leak into GUI elements
-					m_gui->guienv->setFocus(nullptr);
-					m_gui->getClient()->updateBlock(bu);
+				if (onMouseInput(e))
 					return true;
-				}
 				break;
 			case EMIE_MOUSE_WHEEL:
 				{
@@ -870,6 +822,77 @@ bool SceneGameplay::handleChatInput(const SEvent &e)
 		}
 	}
 	return false;
+}
+
+
+bool SceneGameplay::onMouseInput(const SEvent &e)
+{
+	if (e.EventType != EET_MOUSE_INPUT_EVENT)
+		return false;
+
+	auto world = m_gui->getClient()->getWorld();
+	if (!world || !m_blockselector)
+		return false;
+
+	// Place currently selected block
+	bool l_pressed = e.MouseInput.Event == EMIE_LMOUSE_PRESSED_DOWN;
+	// Place bid=0
+	bool r_pressed = e.MouseInput.Event == EMIE_RMOUSE_PRESSED_DOWN;
+
+	bool is_defined = m_drag_draw_block.getId() != Block::ID_INVALID;
+	bool can_drag_draw = (m_may_drag_draw || m_drag_draw_cooldown == 0.0f)
+		&& is_defined;
+
+	if (!(can_drag_draw || l_pressed || r_pressed))
+		return false;
+
+	blockpos_t bp;
+	if (!getBlockFromPixel(e.MouseInput.X, e.MouseInput.Y, bp))
+		return false;
+
+	Block block;
+	if (!world->getBlock(bp, &block))
+		return false;
+
+	if (r_pressed && e.MouseInput.Control) {
+		// Copy block
+		bid_t block_id;
+		BlockParams params;
+
+		block_id = block.id;
+		if (block_id == 0)
+			block_id = block.bg;
+		else
+			world->getParams(bp, &params);
+
+		// Avoid movement keys to leak into GUI elements
+		m_gui->guienv->setFocus(nullptr);
+		m_blockselector->setParamsFromBlock(block_id, params);
+		return false;
+	}
+
+	if (l_pressed && !is_defined) {
+		m_blockselector->getBlockUpdate(bp, block, m_drag_draw_block);
+	}
+
+	if (r_pressed && !is_defined) {
+		// Update block ID on click
+		// Pick background if there is no foreground
+		m_drag_draw_block.setErase(block.id == 0);
+	}
+
+	BlockUpdate bu = m_drag_draw_block;
+	bu.pos = bp;
+	if (m_erase_mode)
+		bu.setErase(m_drag_draw_block.isBackground());
+
+	if (!m_may_drag_draw)
+		m_drag_draw_cooldown = 0.15f;
+
+	// Avoid movement keys to leak into GUI elements
+	m_gui->guienv->setFocus(nullptr);
+	m_gui->getClient()->updateBlock(bu);
+	return true;
 }
 
 

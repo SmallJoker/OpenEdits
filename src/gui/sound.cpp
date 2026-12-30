@@ -124,21 +124,19 @@ void SoundPlayer::play(const SoundSpec &spec)
 
 	// http://openal.org/documentation/OpenAL_Programmers_Guide.pdf
 	alSourcei (src.source, AL_BUFFER, file->buffer);
-	bool positional = (spec.pos != SoundSpec::POS_NONE);
-	if (positional) {
-		alSource3f(src.source, AL_POSITION, spec.pos.X, spec.pos.Y, 0);
-		alSourcef (src.source, AL_GAIN, 6.0f * spec.gain);
-	} else {
-		alSourcei(src.source, AL_SOURCE_RELATIVE, true);
-		alSourcef (src.source, AL_GAIN, 0.6f * spec.gain);
-	}
+	bool have_position = (spec.pos != SoundSpec::POS_NONE);
+	if (have_position)
+		alSource3f(src.source, AL_POSITION, spec.pos.X, spec.pos.Y, 5.0f);
+	bool is_absolute = spec.pos_absolute && have_position;
+	alSourcei(src.source, AL_SOURCE_RELATIVE, !is_absolute);
+	alSourcef(src.source, AL_GAIN, (have_position ? 5.0f : 0.5) * spec.gain);
 	alSourcef(src.source, AL_PITCH, spec.pitch);
 
 	alSourcePlay(src.source);
 
 	static const char *modes[2] = { "YES", "NO" };
-	logger(LL_DEBUG, "play(name='%s', pitch=%.1f, pos=%s)",
-		spec.name.c_str(), spec.pitch, modes[positional]
+	logger(LL_DEBUG, "play(name='%s', pitch=%.1f, pos=%s, abs=%d)",
+		spec.name.c_str(), spec.pitch, modes[have_position], (int)is_absolute
 	);
 }
 

@@ -51,6 +51,8 @@ private:
 	/// New entries added to the front, old removed from the back
 	std::list<std::wstring> m_chat_input_history;
 
+	/// Returns `true` if the event could be handled.
+	bool onMouseInput(const SEvent &e);
 	bool getBlockFromPixel(int x, int y, blockpos_t &bp);
 
 	std::map<std::string, video::ITexture *> m_cached_textures; // for generateTexture

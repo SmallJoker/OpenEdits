@@ -310,6 +310,19 @@ int GuiScript::l_gui_play_sound(lua_State *L)
 		if (!lua_isnil(L, -1))
 			sound->pitch = luaL_checknumber(L, -1);
 		lua_pop(L, 1);
+
+		if (get_check_field_or_nil(L, 2, "absolute", LUA_TBOOLEAN))
+			sound->pos_absolute = lua_toboolean(L, -1);
+		lua_pop(L, 1);
+
+		if (get_check_field_or_nil(L, 2, "pos", LUA_TTABLE)) {
+			lua_rawgeti(L, -1, 1);
+			lua_rawgeti(L, -2, 2);
+			sound->pos.X = luaL_checknumber(L, -2);
+			sound->pos.Y = luaL_checknumber(L, -1);
+			lua_pop(L, 2);
+		}
+		lua_pop(L, 1);
 	}
 
 	if (!script->m_client)

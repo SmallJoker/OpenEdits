@@ -187,19 +187,8 @@ bool SceneBlockSelector::OnEvent(const SEvent &e)
 				core::vector2di pos(e.MouseInput.X, e.MouseInput.Y);
 				auto root = m_gui->getRootGUIElement();
 				auto element = root->getElementFromPoint(pos);
-				s32 id = element ? element->getID() : 0;
-				if (id >= ID_HOTBAR_0 && id < ID_HOTBAR_0 + (int)m_hotbar_ids.size()) {
-					m_hotbar_ids.at(id - ID_HOTBAR_0) = dragged_bid;
-
-					// Update button image
-					auto rect = element->getAbsoluteClippingRect();
-					root->removeChild(element);
-					drawBlockButton(dragged_bid, rect, nullptr, id);
-
-					// Make it so that the selector texture is always above
-					root->bringToFront(m_highlight);
+				if (setHotbarBlock(element, dragged_bid))
 					return true;
-				}
 			}
 			break;
 			default: break;
@@ -303,6 +292,22 @@ void SceneBlockSelector::setParamsFromBlock(bid_t block_id, BlockParams &params)
 {
 	if (!g_blockmanager->getProps(block_id))
 		return;
+
+	bool found = false;
+	for (auto id : m_hotbar_ids) {
+		if (id == block_id) {
+			found = true;
+			break;
+		}
+	}
+
+	if (!found) {
+		// Update the last slot
+		auto root = m_gui->getRootGUIElement();
+		auto e = root->getElementFromId(ID_HOTBAR_0 + m_hotbar_ids.size() - 1);
+		if (!setHotbarBlock(e, block_id))
+			return;
+	}
 
 	if (!selectBlockId(block_id, false))
 		return;
@@ -522,6 +527,30 @@ bool SceneBlockSelector::selectBlockId(int what, bool is_element_id)
 		m_selected.set(selected);
 	return true;
 }
+
+bool SceneBlockSelector::setHotbarBlock(gui::IGUIElement *e, bid_t block_id)
+{
+	if (!e)
+		return false;
+
+	const s32 id = e->getID();
+	if (id < ID_HOTBAR_0 || id >= ID_HOTBAR_0 + (int)m_hotbar_ids.size())
+		return false;
+
+	auto root = m_gui->getRootGUIElement();
+
+	m_hotbar_ids.at(id - ID_HOTBAR_0) = block_id;
+
+	// Update button image
+	auto rect = e->getAbsoluteClippingRect();
+	root->removeChild(e);
+	drawBlockButton(block_id, rect, nullptr, id);
+
+	// Make it so that the selector texture is always above
+	root->bringToFront(m_highlight);
+	return true;
+}
+
 
 void SceneBlockSelector::updateDraggedImg()
 {

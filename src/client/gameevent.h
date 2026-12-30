@@ -121,4 +121,5 @@ struct SoundSpec {
 	core::vector2df pos;
 	float pitch = 1.0f;
 	float gain = 1.0f;
+	bool pos_absolute = true;
 };

@@ -13,6 +13,7 @@ namespace irr {
 	class IrrlichtDevice;
 
 	namespace gui {
+		class ICursorControl;
 		class IGUIEnvironment;
 		class IGUIFont;
 	}
@@ -76,6 +77,7 @@ public:
 	void showPopupText(const std::string &str);
 
 	io::IFileSystem *getFileSystem();
+	gui::ICursorControl *getCursorControl();
 
 	// Actions to perform
 	void setSceneFromClientState();

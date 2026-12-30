@@ -44,6 +44,7 @@ private:
 	bool drawBlockButton(bid_t bid, const core::recti &rect, gui::IGUIElement *parent, int id);
 	void drawBlockSelector();
 	bool selectBlockId(int what, bool is_element_id);
+	bool setHotbarBlock(gui::IGUIElement *e, bid_t block_id);
 	void updateDraggedImg();
 
 	SceneGameplay *m_gameplay = nullptr;

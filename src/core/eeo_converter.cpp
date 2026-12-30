@@ -231,13 +231,16 @@ static void fill_block_translations()
 	set_range(SOLID, 84, 88); // scifi
 	set_range(ONEWAY, 89, 91); // scifi
 
-	BLOCK_ID_LUT[92] = SOLID; // prison
+	set_range(SOLID, 92, 95); // prison, 2x pirate, stone
+	set_range(ONEWAY, 96, 97); // dojo
 	set_range(SOLID, 99, 104); // cowboy
+	BLOCK_ID_LUT[101] = 0; // blue coin
 	set_range(ONEWAY, 122, 127); // cowboy
 	set_range(SOLID, 128, 135); // plastic
 	BLOCK_ID_LUT[136] = 50; // secret
 	set_range(13, 137, 142); // sand -> yellow basic
 	set_range(SOLID, 143, 153); // cloud + industrial
+	BLOCK_ID_LUT[154] = ONEWAY; // secret
 	set_range(SOLID, 158, 163); // medieval
 	set_range(12, 166, 171); // orange pipes -> red basic
 	set_range(SOLID, 172, 176); // space

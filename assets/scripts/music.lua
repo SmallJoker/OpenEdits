@@ -11,31 +11,35 @@ local PIANO_KEY_OFFSETS = {
 
 env.require_asset(SOUND_PIANO)
 
-local function do_play_piano_note()
-	if not gui or not env.is_me() then
-		return
-	end
+local function u8_to_int(v)
+	-- 255  ->  -1
+	return v > 127 and (v - 256) or v
+end
 
-	local px, py = env.player:get_pos()
-	local note = env.world.get_params(px, py)
+local function play_piano_note(note)
+	if not gui then return end
 
+	note = u8_to_int(note)
 	local tone_diff = note + 48 - 60;
 	local pitch = math.pow(2.0, tone_diff / 12)
 
 	gui.play_sound(SOUND_PIANO, {
-		pitch = pitch
+		pitch = pitch,
+		absolute = false,
+		pos = env.API_VERSION >= 12 and {(tone_diff + 12) / 20, 0} or nil,
 	})
 end
 
 local function param_to_note_str(note)
 	-- param = 0 : octave = 3, key = "C"
+	note = u8_to_int(note)
 	local octave = math.floor(note / 12 + 3)
 	return PIANO_KEY_NAMES[note % 12 + 1] .. tostring(octave)
 end
 
 local function note_str_to_param(str)
 	-- Notations: C, C', C#, C#3, Db, Db3
-	local _, _, letter, offset, octave = str:find("([A-Ha-h])([#'b]?)([%d]?)")
+	local _, _, letter, offset, octave = str:find("([A-Ha-h])([#'b]?)([-0-9]*)")
 
 	if letter:find("[a-z]") then
 		-- To uppercase
@@ -46,7 +50,9 @@ local function note_str_to_param(str)
 	octave = tonumber(octave) or 0
 
 	local param = (octave - 3) * 12 + letter + offset
-	if param < 0 or param > 50 then
+	if param > -127 and param < 0 then
+		param = 256 + param
+	elseif param > 50 then
 		return nil
 	end
 	return param
@@ -75,13 +81,9 @@ for i, def in pairs(DRUM_SOUNDS) do
 	end
 end
 
-local function do_play_drum_note()
-	if not gui or not env.is_me() then
-		return
-	end
+local function play_drum_note(note)
+	if not gui then return end
 
-	local px, py = env.player:get_pos()
-	local note = env.world.get_params(px, py)
 	local def = DRUM_SOUNDS[note]
 	if not def or not def[1] then
 		return
@@ -94,7 +96,15 @@ local blocks_def = {
 	{
 		id = 77, -- ID_PIANO
 		params = env.PARAMS_TYPE_U8,
-		on_intersect_once = do_play_piano_note,
+		on_intersect_once = function(note)
+			if not gui or not env.is_me() then
+				return
+			end
+
+			local px, py = env.player:get_pos()
+			local note = env.world.get_params(px, py)
+			play_piano_note(note)
+		end,
 
 		-- Appearance
 
@@ -114,6 +124,7 @@ local blocks_def = {
 			values = { ["note"] = "C4" },
 			from_block = function(values, note)
 				values.note = param_to_note_str(note)
+				play_piano_note(note)
 			end,
 			on_input = function(values, k, v)
 				values[k] = v
@@ -132,7 +143,15 @@ local blocks_def = {
 	{
 		id = 83, -- Drums
 		params = env.PARAMS_TYPE_U8,
-		on_intersect_once = do_play_drum_note,
+		on_intersect_once = function(node)
+			if not gui or not env.is_me() then
+				return
+			end
+
+			local px, py = env.player:get_pos()
+			local note = env.world.get_params(px, py)
+			play_drum_note(note)
+		end,
 
 		-- Appearance
 
@@ -152,6 +171,7 @@ local blocks_def = {
 			values = { ["drum"] = 0 },
 			from_block = function(values, note)
 				values.drum = note
+				play_drum_note(note)
 			end,
 			on_input = function(values, k, v)
 				values[k] = tonumber(v) or values[k]

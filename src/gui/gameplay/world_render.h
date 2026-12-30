@@ -58,7 +58,7 @@ private:
 	void assignNewForeground(BlockDrawData &bdd);
 	void assignNewBackground(BlockDrawData &bdd);
 	void drawBlockParams(BlockDrawData &bdd);
-	CBulkSceneNode *drawBottomLeftText(video::ITexture *texture);
+	CBulkSceneNode *drawBottomRightText(video::ITexture *texture);
 	CBulkSceneNode *drawFullSizeText(video::ITexture *texture);
 
 	/// Returns `true` if fully solid

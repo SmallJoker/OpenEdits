@@ -485,7 +485,7 @@ void SceneWorldRender::drawBlockParams(BlockDrawData &bdd)
 
 		switch (props->overlay.type) {
 		case TileOverlayType::Text_BottomRight:
-			overlay->node = drawBottomLeftText(texture);
+			overlay->node = drawBottomRightText(texture);
 			break;
 		case TileOverlayType::Text_FullSize:
 			overlay->node = drawFullSizeText(texture);
@@ -497,11 +497,11 @@ void SceneWorldRender::drawBlockParams(BlockDrawData &bdd)
 	overlay->node->addTile({bdd.pos.X, -bdd.pos.Y});
 }
 
-CBulkSceneNode *SceneWorldRender::drawBottomLeftText(video::ITexture *texture)
+CBulkSceneNode *SceneWorldRender::drawBottomRightText(video::ITexture *texture)
 {
 	auto dim_i = texture->getOriginalSize();
 	core::dimension2df dim;
-	dim.Height = TILESIZE / 2;
+	dim.Height = TILESIZE * 0.4f;
 	dim.Width = (float)dim_i.Width / dim_i.Height * dim.Height;
 
 	// Align right
