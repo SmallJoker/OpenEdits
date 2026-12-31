@@ -137,6 +137,7 @@ private:
 		m_time_prev = 0; // old time, before step() call
 
 	Timer m_pos_send_timer;
+	blockpos_t m_last_sent_pos; // floating-point numbers are never the same
 	RateLimit m_rl_scriptevents;
 
 	// State used for packet filtering

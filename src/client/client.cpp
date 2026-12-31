@@ -174,7 +174,10 @@ void Client::step(float dtime)
 	stepPhysics(dtime);
 
 	if (world.get() && m_pos_send_timer.step(dtime)) {
-		sendPlayerMove();
+		auto player = getPlayerNoLock(m_my_peer_id);
+		if (player && m_last_sent_pos != player->last_pos) {
+			sendPlayerMove();
+		} // Else: Nothing changed, no need to resend.
 		m_pos_send_timer.set(POSITION_SEND_INTERVAL);
 	}
 
@@ -439,9 +442,6 @@ void Client::sendPlayerMove()
 	if (!player)
 		return;
 
-	if (player->last_sent_pos == player->last_pos)
-		return; // Nothing changed, no need to resend.
-
 	player->step(0.0001f); // update controls
 
 	Packet pkt = createPacket(Packet2Server::Move);
@@ -449,7 +449,7 @@ void Client::sendPlayerMove()
 	player->getPhysicsRef().sent();
 	m_con->send(0, 1 | Connection::FLAG_UNRELIABLE, pkt);
 
-	player->last_sent_pos = player->last_pos;
+	m_last_sent_pos = player->last_pos;
 	m_pos_send_timer.set(POSITION_SEND_INTERVAL);
 }
 

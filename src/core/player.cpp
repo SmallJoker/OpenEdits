@@ -312,7 +312,7 @@ void Player::step(float dtime)
 		dtime -= dtime2;
 
 		// Avoid false-positives when teleporting.
-		if (!did_jerk && std::abs(pos.Y - old_pos) > DISTANCE_STEP * 1.2f) {
+		if (!did_jerk && std::abs(pos.Y - old_pos) > DISTANCE_STEP * 1.1f) {
 			fprintf(stderr, "dtime calc error! dtime2=%.4f, posY=%.1f, diff=%+.2f\n",
 				dtime2, old_pos, pos.Y - old_pos);
 		}

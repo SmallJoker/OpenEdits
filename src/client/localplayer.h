@@ -9,6 +9,4 @@ public:
 
 	s32 node_id = -1; ///< ID of the ISceneNode of this player
 	float speech_countdown = -1; ///< Speech bubble countdown
-
-	blockpos_t last_sent_pos;
 };

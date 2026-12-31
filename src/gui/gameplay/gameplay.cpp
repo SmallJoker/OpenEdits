@@ -603,7 +603,6 @@ bool SceneGameplay::OnEvent(const SEvent &e)
 		bool changed = player->setControls(controls);
 
 		if (changed) {
-			player.release();
 			m_gui->getClient()->sendPlayerMove();
 		}
 	}
